@@ -1,5 +1,5 @@
 import { CourseStatus } from '../common/domain.js';
-import { validateSubmission } from './submission.policy.js';
+import { nextSubmissionAttempt, validateSubmission } from './submission.policy.js';
 
 const limits = { isManuallyLocked: false, maxFileCount: 25, maxFileBytes: 25 * 1024 * 1024, maxTotalBytes: 100 * 1024 * 1024 };
 const pdf = (size: number) => ({ size, mimetype: 'application/pdf' });
@@ -17,5 +17,10 @@ describe('submission policy', () => {
   });
   it('rejects unsupported executable content types', () => {
     expect(validateSubmission(CourseStatus.ACTIVE, limits, [{ size: 20, mimetype: 'application/x-msdownload' }], new Date())).toBe('FILE');
+  });
+  it('enforces the configured assignment attempt limit', () => {
+    expect(nextSubmissionAttempt(0, 2)).toBe(1);
+    expect(nextSubmissionAttempt(1, 2)).toBe(2);
+    expect(nextSubmissionAttempt(2, 2)).toBeNull();
   });
 });

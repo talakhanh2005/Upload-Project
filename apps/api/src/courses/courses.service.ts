@@ -148,7 +148,7 @@ export class CoursesService {
 
   private async assertDirectoryStudents(
     studentIds: string[],
-    user: JwtPrincipal,
+    _user: JwtPrincipal,
   ) {
     const students = await this.users
       .find({ _id: { $in: studentIds }, role: Role.STUDENT, active: true })
@@ -156,30 +156,8 @@ export class CoursesService {
       .lean();
     if (students.length !== studentIds.length)
       throw new NotFoundException("One or more students were not found");
-    if (user.role === Role.ADMIN) return;
-    const ownCourses = await this.courses
-      .find({ teacherId: user.sub })
-      .select("_id")
-      .lean();
-    const legacyEnrollments = await this.enrollments
-      .find({
-        courseId: { $in: ownCourses.map((course) => course._id) },
-        studentId: { $in: students.map((student) => student._id) },
-      })
-      .select("studentId")
-      .lean();
-    const legacyIds = new Set(
-      legacyEnrollments.map((item) => item.studentId.toString()),
-    );
-    const unauthorized = students.some(
-      (student) =>
-        student.createdByTeacherId?.toString() !== user.sub &&
-        !legacyIds.has(student._id.toString()),
-    );
-    if (unauthorized)
-      throw new ForbiddenException(
-        "One or more students are not in your directory",
-      );
+    // The teacher directory is system-wide. Any active student can be enrolled
+    // in a teacher-owned course; only profile management remains owner-scoped.
   }
 
   private async authorizedCourse(id: string, user: JwtPrincipal) {

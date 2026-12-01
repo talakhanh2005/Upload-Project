@@ -19,6 +19,7 @@ type Teacher = {
   driveStatus: DriveStatus;
 };
 type DrivePolicy = { mode: string; domain: string | null; description: string };
+type Student = { id: string; studentId: string; name: string; description: string; active: boolean; deletedAt?: string | null; canManage: boolean };
 
 const driveLabels: Record<DriveStatus, string> = {
   MANAGED: "Workspace managed",
@@ -32,6 +33,9 @@ export default function AdminPage() {
   const [password, setPassword] = useState("");
   const [session, setSession] = useState<AdminSession | null>(null);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [view, setView] = useState<"teachers" | "students">("teachers");
+  const [studentSearch, setStudentSearch] = useState("");
   const [policy, setPolicy] = useState<DrivePolicy | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({
@@ -47,6 +51,7 @@ export default function AdminPage() {
     sessionStorage.removeItem("adminSession");
     setSession(null);
     setTeachers([]);
+    setStudents([]);
     setPolicy(null);
   }, []);
 
@@ -83,11 +88,13 @@ export default function AdminPage() {
       setLoading(true);
       setMessage("");
       try {
-        const [teacherData, policyData] = await Promise.all([
+        const [teacherData, studentData, policyData] = await Promise.all([
           request("/teachers", active.token),
+          request("/students", active.token),
           request("/teachers/drive-policy", active.token),
         ]);
         setTeachers(teacherData as Teacher[]);
+        setStudents(studentData as Student[]);
         setPolicy(policyData as DrivePolicy);
       } catch (error) {
         setMessage(
@@ -217,6 +224,33 @@ export default function AdminPage() {
     }
   }
 
+  async function changeStudentState(student: Student) {
+    if (!session) return;
+    if (student.deletedAt) {
+      try {
+        const restored = await request(`/students/${student.id}/restore`, session.token, { method: "POST" }) as Student;
+        setStudents((current) => current.map((item) => item.id === restored.id ? restored : item));
+        setSuccess(`${student.name} has been restored.`);
+      } catch (error) { setMessage(error instanceof Error ? error.message : "Could not restore student."); }
+      return;
+    }
+    if (!window.confirm(`Ban “${student.name}”? The student will lose access, but their data can still be restored.`)) return;
+    try {
+      const banned = await request(`/students/${student.id}`, session.token, { method: "DELETE" }) as Student;
+      setStudents((current) => current.map((item) => item.id === banned.id ? banned : item));
+      setSuccess(`${student.name} is now Ban.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not ban student."); }
+  }
+
+  async function permanentlyDeleteStudent(student: Student) {
+    if (!session || !window.confirm(`Delete “${student.name}” permanently? All enrollments, submissions, interactive attempts and uploaded files will be erased. This cannot be undone.`)) return;
+    try {
+      await request(`/students/${student.id}/permanent`, session.token, { method: "DELETE" });
+      setStudents((current) => current.filter((item) => item.id !== student.id));
+      setSuccess(`${student.name} was permanently deleted.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not permanently delete student."); }
+  }
+
   if (!session)
     return (
       <main className="admin-access">
@@ -291,7 +325,16 @@ export default function AdminPage() {
           <button onClick={logout}>Sign out</button>
         </div>
       </nav>
-      <section className="admin-shell">
+      <div className="admin-workspace">
+        <aside className="admin-sidebar">
+          <p>Directory</p>
+          <button className={view === "teachers" ? "active" : ""} onClick={() => setView("teachers")}><span>▦</span> Teachers <b>{teachers.length}</b></button>
+          <button className={view === "students" ? "active" : ""} onClick={() => setView("students")}><span>◎</span> Students <b>{students.length}</b></button>
+        </aside>
+        <section className="admin-shell">
+        {message && <div className="notice error">{message}</div>}
+        {success && <div className="notice success">{success}</div>}
+        {view === "teachers" && <>
         <header className="admin-heading">
           <div>
             <p className="kicker">Account directory</p>
@@ -326,8 +369,6 @@ export default function AdminPage() {
             <b>{policy.mode.replaceAll("_", " ")}</b>
           </section>
         )}
-        {message && <div className="notice error">{message}</div>}
-        {success && <div className="notice success">{success}</div>}
         {showCreate && (
           <form className="teacher-create" onSubmit={createTeacher}>
             <div>
@@ -453,7 +494,30 @@ export default function AdminPage() {
             ))}
           </div>
         )}
-      </section>
+        </>}
+        {view === "students" && <>
+          <header className="admin-heading">
+            <div><p className="kicker">System directory</p><h1>Students</h1><p>Ban access first. A second delete action asks for confirmation before permanently erasing the student and their data.</p></div>
+          </header>
+          <div className="admin-student-tools">
+            <input placeholder="Search name, ID or description" value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)} />
+            <span>{students.filter((student) => `${student.name} ${student.studentId} ${student.description}`.toLowerCase().includes(studentSearch.toLowerCase())).length} students</span>
+          </div>
+          <div className="admin-student-table">
+            <div className="admin-student-head"><span>Student</span><span>Login ID</span><span>Description</span><span>Status</span><span>Actions</span></div>
+            {students.filter((student) => `${student.name} ${student.studentId} ${student.description}`.toLowerCase().includes(studentSearch.toLowerCase())).map((student) => <article key={student.id} className={student.deletedAt ? "banned" : ""}>
+              <div><span className="student-avatar">{student.name.slice(0, 1)}</span><strong>{student.name}</strong></div>
+              <code>{student.studentId}</code><p>{student.description || "No description"}</p>
+              <span className={`account-state ${student.deletedAt ? "banned" : "active"}`}>{student.deletedAt ? "Ban" : "Active"}</span>
+              <div className="admin-student-actions">
+                <button onClick={() => void changeStudentState(student)}>{student.deletedAt ? "Restore" : "Ban"}</button>
+                {student.deletedAt && <button className="danger" onClick={() => void permanentlyDeleteStudent(student)}>Delete permanently</button>}
+              </div>
+            </article>)}
+          </div>
+        </>}
+        </section>
+      </div>
     </main>
   );
 }

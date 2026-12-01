@@ -2,6 +2,8 @@ jest.mock("@nestjs/common", () => ({
   Injectable: () => (target: unknown) => target,
   ConflictException: class extends Error {},
   NotFoundException: class extends Error {},
+  ForbiddenException: class extends Error {},
+  BadRequestException: class extends Error {},
 }));
 jest.mock("@nestjs/mongoose", () => ({
   InjectModel: () => () => undefined,
@@ -45,6 +47,8 @@ describe("StudentsService", () => {
       users as never,
       courses as never,
       enrollments as never,
+      {} as never,
+      {} as never,
       {} as never,
       {} as never,
     );
@@ -92,6 +96,8 @@ describe("StudentsService", () => {
       users as never,
       {} as never,
       enrollments as never,
+      {} as never,
+      {} as never,
       {} as never,
       {} as never,
     );
@@ -152,17 +158,26 @@ describe("StudentsService", () => {
       deleteMany: jest.fn().mockResolvedValue({}),
     };
     const storage = { remove: jest.fn().mockResolvedValue(undefined) };
+    const exerciseAttempts = { deleteMany: jest.fn().mockResolvedValue({}) };
+    const exerciseAssets = {
+      find: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+      }),
+      deleteMany: jest.fn().mockResolvedValue({}),
+    };
     const service = new StudentsService(
       users as never,
       {} as never,
       enrollments as never,
       submissions as never,
+      exerciseAttempts as never,
+      exerciseAssets as never,
       storage as never,
     );
 
     await service.permanentlyDelete(studentObjectId.toString(), {
       sub: teacherObjectId.toString(),
-      role: Role.TEACHER,
+      role: Role.ADMIN,
     });
 
     expect(storage.remove).toHaveBeenCalledWith("local:student/file.pdf");
@@ -170,6 +185,9 @@ describe("StudentsService", () => {
       studentId: studentObjectId,
     });
     expect(enrollments.deleteMany).toHaveBeenCalledWith({
+      studentId: studentObjectId,
+    });
+    expect(exerciseAttempts.deleteMany).toHaveBeenCalledWith({
       studentId: studentObjectId,
     });
     expect(users.deleteOne).toHaveBeenCalledWith({ _id: studentObjectId });

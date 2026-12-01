@@ -19,6 +19,10 @@ export const allowedSubmissionMimes = new Set([
 
 export type SubmissionRejection = 'CLOSED' | 'COUNT' | 'FILE';
 
+export function nextSubmissionAttempt(currentAttempt: number, maxAttempts: number) {
+  return currentAttempt >= maxAttempts ? null : currentAttempt + 1;
+}
+
 export function validateSubmission(courseStatus: CourseStatus, assignment: AssignmentWindow, files: UploadLike[], now: Date): SubmissionRejection | null {
   if (courseStatus !== CourseStatus.ACTIVE || assignment.isManuallyLocked ||
       (assignment.opensAt && now < assignment.opensAt) || (assignment.closesAt && now > assignment.closesAt)) {

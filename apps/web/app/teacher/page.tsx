@@ -29,6 +29,7 @@ type Student = {
   active: boolean;
   deletedAt?: string | null;
   canManage: boolean;
+  createdByMe: boolean;
 };
 type EnrolledStudent = {
   id: string;
@@ -44,6 +45,7 @@ type Assignment = {
   isManuallyLocked: boolean;
   kind: "FILE_UPLOAD" | "INTERACTIVE";
   editorStatus?: "DRAFT" | "PUBLISHED";
+  maxAttempts: number;
 };
 type Submission = {
   _id: string;
@@ -112,6 +114,7 @@ export default function TeacherPage() {
     instructions: "",
     deadlineAt: "",
     kind: "FILE_UPLOAD" as "FILE_UPLOAD" | "INTERACTIVE",
+    maxAttempts: 1,
   });
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [passwordForm, setPasswordForm] = useState({
@@ -301,32 +304,6 @@ export default function TeacherPage() {
       );
     }
   }
-  async function permanentlyDeleteStudent(item: Student) {
-    if (
-      !session ||
-      !window.confirm(
-        `Permanently delete “${item.name}”? This will remove their profile, course enrollments, submissions and uploaded files. This action cannot be undone.`,
-      )
-    )
-      return;
-    try {
-      await request(`/students/${item.id}/permanent`, session.token, {
-        method: "DELETE",
-      });
-      setStudents((current) =>
-        current.filter((student) => student.id !== item.id),
-      );
-      setEnrolled((current) =>
-        current.filter((student) => student.id !== item.id),
-      );
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not permanently delete student.",
-      );
-    }
-  }
   async function createCourse(event: FormEvent) {
     event.preventDefault();
     if (!session) return;
@@ -423,7 +400,7 @@ export default function TeacherPage() {
       )) as Assignment;
       setAssignments((current) => [...current, created]);
       const openBuilder = assignmentForm.kind === "INTERACTIVE";
-      setAssignmentForm({ title: "", instructions: "", deadlineAt: "", kind: "FILE_UPLOAD" });
+      setAssignmentForm({ title: "", instructions: "", deadlineAt: "", kind: "FILE_UPLOAD", maxAttempts: 1 });
       setShowAssignmentForm(false);
       if (openBuilder) router.push(`/teacher/exercises/${created._id}`);
     } catch (error) {
@@ -441,6 +418,26 @@ export default function TeacherPage() {
       setSuccessMessage(`Deleted “${item.title}”.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not delete assignment.");
+    }
+  }
+  async function changeAssignmentAttempts(item: Assignment) {
+    if (!session) return;
+    const value = window.prompt("Maximum attempts (1–10):", String(item.maxAttempts ?? 1));
+    if (value === null) return;
+    const maxAttempts = Number(value);
+    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) {
+      setMessage("Maximum attempts must be a whole number from 1 to 10.");
+      return;
+    }
+    try {
+      const updated = await request(`/assignments/${item._id}`, session.token, {
+        method: "PUT",
+        body: JSON.stringify({ maxAttempts }),
+      }) as Assignment;
+      setAssignments((current) => current.map((assignment) => assignment._id === updated._id ? updated : assignment));
+      setSuccessMessage(`Updated “${item.title}” to ${maxAttempts} attempt${maxAttempts === 1 ? "" : "s"}.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update attempts.");
     }
   }
   async function openReview(item: Assignment) {
@@ -883,10 +880,7 @@ export default function TeacherPage() {
               <div>
                 <p className="kicker">Student directory</p>
                 <h1>People before courses.</h1>
-                <p>
-                  Create a reusable student profile. The ID you enter is exactly
-                  what the student will use to sign in.
-                </p>
+                <p>Search every student in the system. Profiles you created are highlighted and remain manageable by you.</p>
               </div>
               <button className="primary" onClick={() => openStudentForm()}>
                 ＋ Add student
@@ -910,14 +904,14 @@ export default function TeacherPage() {
               </div>
               {filteredStudents.map((item) => (
                 <div
-                  className={`directory-row${item.deletedAt ? " is-deleted" : ""}`}
+                  className={`directory-row${item.deletedAt ? " is-deleted" : ""}${item.createdByMe ? " created-by-me" : ""}`}
                   key={item.id}
                 >
                   <div>
                     <span className="student-avatar">
                       {item.name.slice(0, 1)}
                     </span>
-                    <strong>{item.name}</strong>
+                    <strong>{item.name}{item.createdByMe && <small className="owner-note">Created by you</small>}</strong>
                   </div>
                   <code>{item.studentId}</code>
                   <p>{item.description || "No description"}</p>
@@ -941,19 +935,7 @@ export default function TeacherPage() {
                         Delete
                       </button>
                     )}
-                    {item.canManage && item.deletedAt && (
-                      <>
-                        <button onClick={() => void restoreStudent(item)}>
-                          Restore
-                        </button>
-                        <button
-                          className="permanent-delete"
-                          onClick={() => void permanentlyDeleteStudent(item)}
-                        >
-                          Delete forever
-                        </button>
-                      </>
-                    )}
+                    {item.canManage && item.deletedAt && <button onClick={() => void restoreStudent(item)}>Restore</button>}
                   </div>
                 </div>
               ))}
@@ -1142,6 +1124,10 @@ export default function TeacherPage() {
                           })
                         }
                       />
+                      <label className="attempt-field">
+                        Maximum attempts
+                        <input type="number" min="1" max="10" value={assignmentForm.maxAttempts} onChange={(event) => setAssignmentForm({ ...assignmentForm, maxAttempts: Number(event.target.value) })} required />
+                      </label>
                       {assignmentForm.kind === "INTERACTIVE" && (
                         <div className="interactive-create-note">
                           <strong>Question builder opens after this step</strong>
@@ -1161,10 +1147,11 @@ export default function TeacherPage() {
                   <div className="assignment-admin-list">
                     {assignments.map((item, index) => <article className="assignment-admin-row" key={item._id}>
                       {item.kind === "INTERACTIVE" ? <div className="assignment-admin-interactive">
-                        <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>{item.editorStatus ?? "DRAFT"} · Due {formatDate(item.deadlineAt)}</small></div><div className="assignment-row-actions"><Link className="grade-link" href={`/teacher/exercises/${item._id}/review`}>View & grade</Link><Link href={`/teacher/exercises/${item._id}`}>Edit</Link></div>
+                        <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>{item.editorStatus ?? "DRAFT"} · {item.maxAttempts ?? 1} attempt{item.maxAttempts === 1 ? "" : "s"} · Due {formatDate(item.deadlineAt)}</small></div><div className="assignment-row-actions"><button type="button" onClick={() => void changeAssignmentAttempts(item)}>Attempts</button><Link className="grade-link" href={`/teacher/exercises/${item._id}/review`}>View & grade</Link><Link href={`/teacher/exercises/${item._id}`}>Edit</Link></div>
                       </div> : <button className="assignment-admin-open" onClick={() => void openReview(item)}>
-                        <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>Due {formatDate(item.deadlineAt)}</small></div><b>Review →</b>
+                        <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>{item.maxAttempts ?? 1} attempt{item.maxAttempts === 1 ? "" : "s"} · Due {formatDate(item.deadlineAt)}</small></div><b>Review →</b>
                       </button>}
+                      {item.kind === "FILE_UPLOAD" && <button className="assignment-attempts" type="button" onClick={() => void changeAssignmentAttempts(item)}>Attempts</button>}
                       <button className="assignment-delete" aria-label={`Delete ${item.title}`} title="Delete assignment" onClick={() => void deleteAssignment(item)}>×</button>
                     </article>)}
                     {!assignments.length && (
@@ -1373,7 +1360,7 @@ export default function TeacherPage() {
                 <span>{courseForm.studentIds.length} selected</span>
               </legend>
               <div className="student-picker">
-                {students.map((item) => (
+                {students.filter((item) => item.active).map((item) => (
                   <label key={item.id}>
                     <input
                       type="checkbox"
@@ -1396,7 +1383,7 @@ export default function TeacherPage() {
                     </div>
                   </label>
                 ))}
-                {students.length === 0 && (
+                {students.filter((item) => item.active).length === 0 && (
                   <p className="muted">
                     Create a student profile first, or continue with an empty
                     roster.

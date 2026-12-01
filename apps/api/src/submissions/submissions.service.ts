@@ -25,7 +25,7 @@ import {
 } from "../courses/enrollment.schema.js";
 import { StorageService } from "../storage/storage.service.js";
 import { User, type UserDocument } from "../users/user.schema.js";
-import { validateSubmission } from "./submission.policy.js";
+import { nextSubmissionAttempt, validateSubmission } from "./submission.policy.js";
 import { Submission, type SubmissionDocument } from "./submission.schema.js";
 
 @Injectable()
@@ -86,6 +86,16 @@ export class SubmissionsService {
     if (rejection === "FILE")
       throw new BadRequestException("File type or size is not allowed");
 
+    const previous = await this.submissions
+      .findOne({ assignmentId: id, studentId: user.studentId })
+      .lean();
+    const previousAttempt = previous?.attemptNumber ?? (previous ? 1 : 0);
+    const nextAttempt = nextSubmissionAttempt(previousAttempt, assignment.maxAttempts ?? 1);
+    if (!nextAttempt) {
+      await Promise.allSettled(files.map((file) => unlink(file.path)));
+      throw new ForbiddenException("No attempts remaining");
+    }
+
     const uploaded = [];
     try {
       for (const file of files) {
@@ -106,16 +116,19 @@ export class SubmissionsService {
       throw error;
     }
 
-    const previous = await this.submissions
-      .findOne({ assignmentId: id, studentId: user.studentId })
-      .lean();
     let committed: SubmissionDocument;
     try {
       committed = await this.submissions
         .findOneAndUpdate(
-          { assignmentId: id, studentId: user.studentId },
+          previous
+            ? {
+                _id: previous._id,
+                attemptNumber: previous.attemptNumber ?? { $exists: false },
+              }
+            : { assignmentId: id, studentId: user.studentId },
           {
             submittedAt: now,
+            attemptNumber: nextAttempt,
             status: now > assignment.deadlineAt ? "LATE" : "SUBMITTED",
             files: uploaded.map((file) => ({
               ...file,
@@ -125,7 +138,7 @@ export class SubmissionsService {
             feedbackStatus: FeedbackStatus.NONE,
             feedbackText: "",
           },
-          { upsert: true, new: true },
+          { upsert: !previous, new: true },
         )
         .orFail();
     } catch (error) {

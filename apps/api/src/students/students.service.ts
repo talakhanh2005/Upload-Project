@@ -10,6 +10,14 @@ import { Model, Types } from "mongoose";
 import { Role, type JwtPrincipal } from "../common/domain.js";
 import { Course, type CourseDocument } from "../courses/course.schema.js";
 import { Enrollment, type EnrollmentDocument } from "../courses/enrollment.schema.js";
+import {
+  ExerciseAsset,
+  type ExerciseAssetDocument,
+} from "../exercises/exercise-asset.schema.js";
+import {
+  ExerciseAttempt,
+  type ExerciseAttemptDocument,
+} from "../exercises/exercise-attempt.schema.js";
 import { StorageService } from "../storage/storage.service.js";
 import {
   Submission,
@@ -27,6 +35,10 @@ export class StudentsService {
     private readonly enrollments: Model<EnrollmentDocument>,
     @InjectModel(Submission.name)
     private readonly submissions: Model<SubmissionDocument>,
+    @InjectModel(ExerciseAttempt.name)
+    private readonly exerciseAttempts: Model<ExerciseAttemptDocument>,
+    @InjectModel(ExerciseAsset.name)
+    private readonly exerciseAssets: Model<ExerciseAssetDocument>,
     private readonly storage: StorageService,
   ) {}
 
@@ -39,34 +51,15 @@ export class StudentsService {
         .lean();
       return students.map((student) => this.present(student, true));
     }
-    const ownCourses = await this.courses
-      .find({ teacherId: user.sub })
-      .select("_id")
-      .lean();
-    const enrolled = await this.enrollments
-      .find({ courseId: { $in: ownCourses.map((course) => course._id) } })
-      .select("studentId")
-      .lean();
     const students = await this.users
-      .find({
-        role: Role.STUDENT,
-        $or: [
-          { createdByTeacherId: new Types.ObjectId(user.sub) },
-          { _id: { $in: enrolled.map((item) => item.studentId) } },
-        ],
-      })
+      .find({ role: Role.STUDENT })
       .select("+studentCode")
       .sort({ name: 1 })
       .lean();
-    const legacyStudentIds = new Set(
-      enrolled.map((item) => item.studentId.toString()),
-    );
     return students.map((student) =>
       this.present(
         student,
-        student.createdByTeacherId?.toString() === user.sub ||
-          (!student.createdByTeacherId &&
-            legacyStudentIds.has(student._id.toString())),
+        student.createdByTeacherId?.toString() === user.sub,
       ),
     );
   }
@@ -169,23 +162,36 @@ export class StudentsService {
   }
 
   async permanentlyDelete(id: string, user: JwtPrincipal) {
+    if (user.role !== Role.ADMIN) {
+      throw new ForbiddenException(
+        "Only administrators can permanently delete student data",
+      );
+    }
     const student = await this.manageableStudent(id, user);
     if (!student.deletedAt || student.active) {
       throw new BadRequestException(
         "Soft-delete the student profile before deleting it permanently",
       );
     }
-    const submissions = await this.submissions
-      .find({ studentId: student._id })
-      .select("files")
-      .lean();
+    const [submissions, assets] = await Promise.all([
+      this.submissions.find({ studentId: student._id }).select("files").lean(),
+      this.exerciseAssets
+        .find({ ownerId: student._id })
+        .select("storageKey")
+        .lean(),
+    ]);
     await Promise.all(
-      submissions.flatMap((submission) =>
-        submission.files.map((file) => this.storage.remove(file.storageKey)),
-      ),
+      [
+        ...submissions.flatMap((submission) =>
+          submission.files.map((file) => file.storageKey),
+        ),
+        ...assets.map((asset) => asset.storageKey),
+      ].map((storageKey) => this.storage.remove(storageKey)),
     );
     await Promise.all([
       this.submissions.deleteMany({ studentId: student._id }),
+      this.exerciseAttempts.deleteMany({ studentId: student._id }),
+      this.exerciseAssets.deleteMany({ ownerId: student._id }),
       this.enrollments.deleteMany({ studentId: student._id }),
       this.users.deleteOne({ _id: student._id }),
     ]);
@@ -231,6 +237,7 @@ export class StudentsService {
       active: student.active,
       deletedAt: student.deletedAt ?? null,
       canManage,
+      createdByMe: canManage,
     };
   }
 }

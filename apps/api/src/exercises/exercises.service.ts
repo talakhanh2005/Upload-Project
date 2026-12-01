@@ -18,6 +18,7 @@ import type { ExerciseAnswer, ExerciseQuestion, ExerciseSection } from "./exerci
 import { ExerciseVersion, type ExerciseVersionDocument } from "./exercise-version.schema.js";
 import { sanitizeQuestions, validateExercise } from "./exercise.validation.js";
 import { StorageService } from "../storage/storage.service.js";
+import { detectAudioMime } from "./audio-signature.js";
 
 const asId = (id: string) => {
   if (!Types.ObjectId.isValid(id)) throw new BadRequestException("Invalid id");
@@ -148,7 +149,7 @@ export class ExercisesService {
     }));
   }
   private studentPayload(version: ExerciseVersionDocument, attempt?: ExerciseAttemptDocument) {
-    return { version: { id: version.id, versionNumber: version.versionNumber, sections: version.sections, questions: sanitizeQuestions(version.questions) }, attempt: attempt ? { id: attempt.id, status: attempt.status, answers: attempt.answers, presentation: attempt.presentation, revision: attempt.revision, attemptNumber: attempt.attemptNumber, lastSavedAt: attempt.lastSavedAt, submittedAt: attempt.submittedAt } : undefined };
+    return { courseId: attempt?.courseId.toString(), version: { id: version.id, versionNumber: version.versionNumber, sections: version.sections, questions: sanitizeQuestions(version.questions) }, attempt: attempt ? { id: attempt.id, status: attempt.status, answers: attempt.answers, presentation: attempt.presentation, revision: attempt.revision, attemptNumber: attempt.attemptNumber, lastSavedAt: attempt.lastSavedAt, submittedAt: attempt.submittedAt } : undefined };
   }
   async getPublished(id: string, user: JwtPrincipal) {
     const { assignment } = await this.studentAssignment(id, user);
@@ -274,22 +275,29 @@ export class ExercisesService {
     const question = version?.questions.find((item) => item.id === questionId);
     if (!question || question.type !== ExerciseQuestionType.READ_ALOUD) throw new BadRequestException("Question is not a read-aloud question");
     const maxDuration = typeof question.content.maxDurationSeconds === "number" ? Math.min(question.content.maxDurationSeconds, 120) : 120;
-    const allowed = new Set(["audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav"]);
-    const mime = file.mimetype.split(";", 1)[0].toLowerCase();
-    if (!allowed.has(mime) || !await hasExpectedSignature(file.path, mime) || file.size > 15 * 1024 * 1024 || !Number.isFinite(durationSeconds) || durationSeconds < 3 || durationSeconds > maxDuration) { await unlink(file.path).catch(() => undefined); throw new BadRequestException(`Recording must be valid audio, 3–${maxDuration} seconds and at most 15 MB`); }
-    file.mimetype = mime;
-    const course = await this.courses.findById(attempt.courseId);
-    const assignment = await this.assignments.findById(attempt.assignmentId);
-    const stored = await this.storage.store(file, { courseName: course?.name ?? attempt.courseId.toString(), assignmentName: assignment?.title ?? attempt.assignmentId.toString(), studentName: user.sub });
+    const detectedMime = detectAudioMime(
+      (await readFile(file.path)).subarray(0, 16),
+    );
+    if (!detectedMime || file.size > 15 * 1024 * 1024 || !Number.isFinite(durationSeconds) || durationSeconds < 3 || durationSeconds > maxDuration + 0.75) { await unlink(file.path).catch(() => undefined); throw new BadRequestException(`Recording must be valid audio, 3–${maxDuration} seconds and at most 15 MB`); }
+    file.mimetype = detectedMime;
+    const [course, assignment] = await Promise.all([
+      this.courses.findById(attempt.courseId),
+      this.assignments.findById(attempt.assignmentId),
+    ]);
+    const teacher = course
+      ? await this.users.findOne({ _id: course.teacherId, role: Role.TEACHER }).select("email")
+      : null;
+    const safeDuration = Math.min(durationSeconds, maxDuration);
+    const stored = await this.storage.store(file, { courseName: course?.name ?? attempt.courseId.toString(), assignmentName: assignment?.title ?? attempt.assignmentId.toString(), studentName: user.sub, teacherEmail: teacher?.email });
     let asset: ExerciseAssetDocument;
-    try { asset = await this.assets.create({ courseId: attempt.courseId, ownerId: attempt.studentId, kind: "AUDIO", attemptId: attempt._id, questionId, durationSeconds, ...stored, scanStatus: "CLEAN" }); }
+    try { asset = await this.assets.create({ courseId: attempt.courseId, ownerId: attempt.studentId, kind: "AUDIO", attemptId: attempt._id, questionId, durationSeconds: safeDuration, ...stored, scanStatus: "CLEAN" }); }
     catch (error) { await this.storage.remove(stored.storageKey); throw error; }
     const previous = attempt.answers.find((answer) => answer.questionId === questionId);
     if (previous?.payload.audioAssetId) { const old = await this.assets.findOne({ _id: previous.payload.audioAssetId, attemptId: attempt._id }); if (old) { await this.storage.remove(old.storageKey); await old.deleteOne(); } }
-    const nextAnswer: ExerciseAnswer = { questionId, payload: { audioAssetId: asset.id, durationSeconds } };
+    const nextAnswer: ExerciseAnswer = { questionId, payload: { audioAssetId: asset.id, durationSeconds: safeDuration } };
     attempt.answers = [...attempt.answers.filter((answer) => answer.questionId !== questionId), nextAnswer];
     attempt.revision += 1; attempt.lastSavedAt = new Date(); await attempt.save();
-    return { assetId: asset.id, durationSeconds, revision: attempt.revision, lastSavedAt: attempt.lastSavedAt };
+    return { assetId: asset.id, durationSeconds: safeDuration, revision: attempt.revision, lastSavedAt: attempt.lastSavedAt };
   }
   async openAsset(id: string, user: JwtPrincipal) {
     const asset = await this.assets.findById(asId(id));
@@ -317,4 +325,3 @@ async function hasExpectedSignature(path: string, mime: string) {
   if (mime === "audio/mpeg") return bytes.subarray(0, 3).toString() === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
   return false;
 }
-

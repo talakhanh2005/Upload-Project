@@ -18,6 +18,7 @@ export class Submission {
   @Prop({ type: MongoSchema.Types.ObjectId, required: true, index: true })
   studentId: Types.ObjectId;
   @Prop({ required: true }) submittedAt: Date;
+  @Prop({ default: 1, min: 1 }) attemptNumber: number;
   @Prop({ enum: ["SUBMITTED", "LATE"], required: true }) status:
     "SUBMITTED" | "LATE";
   @Prop({ type: [SubmissionFileSchema], default: [] }) files: SubmissionFile[];

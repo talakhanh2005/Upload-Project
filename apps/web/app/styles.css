@@ -21,6 +21,13 @@
 .admin-login-copy h1 { margin: 12px 0 24px; font-size: clamp(48px, 6vw, 92px); line-height: .92; letter-spacing: -.065em; }
 .admin-login-copy > p:last-child { max-width: 560px; color: #5e6a6c; font-size: 18px; line-height: 1.7; }
 .admin-shell { width: min(1240px, calc(100% - 48px)); margin: 0 auto; padding: 64px 0 100px; }
+.admin-workspace { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: calc(100vh - 76px); }
+.admin-workspace .admin-shell { width: min(1160px, calc(100% - 56px)); }
+.admin-sidebar { padding: 46px 18px; background: #17343c; color: white; }
+.admin-sidebar > p { margin: 0 12px 16px; color: #8faaa8; font: 500 9px DM Mono; letter-spacing: .12em; text-transform: uppercase; }
+.admin-sidebar button { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; width: 100%; border: 0; padding: 13px 12px; background: transparent; color: #cbd9d7; text-align: left; cursor: pointer; }
+.admin-sidebar button.active, .admin-sidebar button:hover { background: #24505a; color: white; }
+.admin-sidebar button b { color: var(--aqua); font: 500 9px DM Mono; }
 .admin-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 34px; }
 .admin-heading h1 { margin: 4px 0; font-size: clamp(48px, 6vw, 78px); letter-spacing: -.06em; line-height: 1; }
 .admin-heading p:last-child { color: #687477; }
@@ -51,13 +58,42 @@
 .drive-badge.managed, .drive-badge.shared, .account-state.active { background: #d9eee3; color: #19603e; }
 .drive-badge.oauth_required { background: #fff0c7; color: #7d5711; }
 .drive-badge.not_configured, .account-state.inactive { background: #eee0dc; color: #8b4637; }
+.account-state.banned { background: #f1d6d1; color: var(--red); }
 .teacher-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .teacher-actions button { border: 1px solid #bdc2be; background: transparent; padding: 8px 10px; font-size: 11px; font-weight: 800; cursor: pointer; }
 .notice.success { background: #d9eee3; border-color: #7ebc97; color: #185b3a; }
+.admin-student-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.admin-student-tools input { width: min(440px, 100%); border: 1px solid #c9c8c1; padding: 12px; background: white; }
+.admin-student-tools span { color: var(--muted); font: 500 10px DM Mono; }
+.admin-student-table { border: 1px solid #d6d3c9; background: white; }
+.admin-student-head, .admin-student-table article { display: grid; grid-template-columns: 1.1fr .65fr 1fr 90px 1fr; align-items: center; gap: 16px; padding: 16px 20px; }
+.admin-student-head { background: #e3e0d7; color: #667173; font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.admin-student-table article { border-top: 1px solid #e4e1d9; }
+.admin-student-table article.banned { background: #faf2f0; }
+.admin-student-table article > div:first-child { display: flex; align-items: center; gap: 10px; }
+.admin-student-table code { color: var(--aqua-dark); font: 500 10px DM Mono; }
+.admin-student-table p { margin: 0; color: var(--muted); font-size: 11px; }
+.admin-student-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.admin-student-actions button { border: 1px solid #bdc2be; background: white; padding: 8px 10px; font-size: 10px; font-weight: 800; cursor: pointer; }
+.admin-student-actions .danger { border-color: #c9968e; color: var(--red); }
+@media (max-width: 900px) {
+  .admin-workspace { grid-template-columns: 1fr; }
+  .admin-sidebar { display: flex; gap: 7px; padding: 10px 14px; overflow-x: auto; }
+  .admin-sidebar > p { display: none; }
+  .admin-sidebar button { width: auto; min-width: 150px; }
+  .admin-workspace .admin-shell { width: calc(100% - 28px); }
+  .admin-student-head { display: none; }
+  .admin-student-table article { grid-template-columns: 1fr auto; }
+  .admin-student-table article > p, .admin-student-actions { grid-column: 1 / -1; }
+  .admin-student-actions { justify-content: stretch; }
+  .admin-student-actions button { flex: 1; }
+}
 
 /* Interactive exercise builder and player */
 .assignment-admin-link { color: inherit; text-decoration: none; }
-.assignment-admin-row { display: grid; grid-template-columns: minmax(0, 1fr) 42px; align-items: stretch; border-top: 1px solid var(--line); background: white; }
+.assignment-admin-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 42px; align-items: stretch; border-top: 1px solid var(--line); background: white; }
+.assignment-admin-interactive { grid-column: 1 / 3; }
+.assignment-attempts { border: 0; border-left: 1px solid var(--line); background: #f4f8f6; color: var(--aqua-dark); padding: 0 12px; font-size: 9px; font-weight: 800; cursor: pointer; }
 .assignment-admin-row .assignment-admin-link, .assignment-admin-row .assignment-admin-open { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 14px; width: 100%; min-width: 0; padding: 17px 18px; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .assignment-admin-row .assignment-admin-link:hover, .assignment-admin-row .assignment-admin-open:hover { background: #f1f8f4; }
 .assignment-admin-row .assignment-admin-link > span, .assignment-admin-row .assignment-admin-open > span { color: #8a9894; font: 500 10px DM Mono; }
@@ -153,6 +189,7 @@
 .submit-bar div { display: flex; flex-direction: column; }
 .submit-bar span { color: var(--muted); font-size: 11px; }
 .submit-bar button { width: auto; margin: 0; }
+.submit-bar .return-assignments { display: inline-flex; align-items: center; width: auto; margin: 0; padding: 12px 18px; background: var(--navy); color: white; text-decoration: none; }
 
 @media (max-width: 720px) {
   .exercise-toolbar, .player-header { align-items: flex-start; flex-direction: column; }
@@ -1239,6 +1276,8 @@ button {
 .directory-row.is-deleted > :not(.student-actions) {
   opacity: 0.42;
 }
+.directory-row.created-by-me { background: #f1f9f5; box-shadow: inset 4px 0 #2d9b74; }
+.directory-row strong .owner-note { display: block; margin-top: 3px; color: #197052; font: 700 8px DM Mono; text-transform: uppercase; }
 .directory-row .student-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1261,6 +1300,8 @@ button {
 .student-actions .permanent-delete {
   background: #f8e7e3;
 }
+.attempt-field { display: grid; grid-template-columns: 1fr 92px; align-items: center; gap: 12px; color: var(--muted); font-size: 10px; }
+.attempt-field input { margin: 0; }
 .empty-line {
   padding: 35px;
   text-align: center;
@@ -2561,14 +2602,17 @@ button {
   align-items: center;
   gap: 7px;
 }
-.assignment-row-actions a {
+.assignment-row-actions a,
+.assignment-row-actions button {
   border: 1px solid #c5d3cd;
+  background: white;
   padding: 8px 10px;
   color: var(--aqua-dark);
   font-size: 9px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
 .assignment-row-actions .grade-link {
   border-color: var(--navy);
