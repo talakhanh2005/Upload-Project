@@ -431,7 +431,7 @@ export default function TeacherPage() {
     }
     try {
       const updated = await request(`/assignments/${item._id}`, session.token, {
-        method: "PUT",
+        method: "PATCH",
         body: JSON.stringify({ maxAttempts }),
       }) as Assignment;
       setAssignments((current) => current.map((assignment) => assignment._id === updated._id ? updated : assignment));
