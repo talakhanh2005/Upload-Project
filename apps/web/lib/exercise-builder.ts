@@ -3,7 +3,9 @@ export type QuestionType =
   | "FILL_BLANK"
   | "IMAGE_MATCH"
   | "SENTENCE_ORDER"
-  | "READ_ALOUD";
+  | "READ_ALOUD"
+  | "READING_CLOZE"
+  | "READING_TRUE_FALSE";
 
 export type Option = { id: string; text: string };
 export type BlankRule = {
@@ -21,6 +23,18 @@ export type ImagePair = {
   altText?: string;
 };
 export type SentenceBlock = { id: string; text: string };
+export type ReadingBlank = { id: string; options: Option[] };
+export type ReadingBlankKey = {
+  id: string;
+  correctOptionId: string;
+  explanation?: string;
+};
+export type ReadingStatement = { id: string; text: string };
+export type ReadingStatementKey = {
+  id: string;
+  correctAnswer: boolean;
+  explanation?: string;
+};
 export type Question = {
   id: string;
   sectionId?: string;

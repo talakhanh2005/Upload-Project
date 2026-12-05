@@ -1,0 +1,33 @@
+# Assignments module
+
+## Trách nhiệm
+
+Quản lý metadata và policy chung của bài tập trong course. Nội dung nộp file nằm ở Submissions; nội dung tương tác nằm ở Exercises.
+
+## Dữ liệu quan trọng
+
+- `kind`: `FILE_UPLOAD`, `INTERACTIVE` hoặc `MIXED`.
+- Deadline, `opensAt`, `closesAt`, `isManuallyLocked` quyết định có nhận bài hay không.
+- `maxAttempts` giới hạn 1–10.
+- `deleted` là soft-delete.
+- `editorStatus` và `activeExerciseVersionId` nối với interactive exercise.
+- `allowAnswerReview` quyết định student có thấy đáp án sau khi result được publish.
+
+## API chính
+
+- `GET/POST /courses/:courseId/assignments`
+- `PATCH/DELETE /assignments/:id`
+
+## Invariants
+
+- Teacher mutation cần ownership course; admin được phép toàn hệ thống.
+- Student chỉ list assignment của course đang enroll active.
+- Assignment soft-deleted không được nhận submission/attempt mới.
+- Đổi `maxAttempts` không được làm mất lịch sử; service phải kiểm tra giá trị hợp lệ.
+- Interactive assignment chỉ hoạt động khi có published version active.
+
+## File chính
+
+- `assignment.schema.ts`, `assignments.dto.ts`.
+- `assignments.service.ts`, `assignments.controller.ts`.
+- `assignments.service.spec.ts`.

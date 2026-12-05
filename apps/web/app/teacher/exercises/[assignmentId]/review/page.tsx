@@ -38,7 +38,9 @@ type Question = {
     | "FILL_BLANK"
     | "IMAGE_MATCH"
     | "SENTENCE_ORDER"
-    | "READ_ALOUD";
+    | "READ_ALOUD"
+    | "READING_CLOZE"
+    | "READING_TRUE_FALSE";
   points: number;
   prompt?: string;
   content: Record<string, unknown>;
@@ -65,6 +67,8 @@ const questionLabels: Record<Question["type"], string> = {
   IMAGE_MATCH: "Image matching",
   SENTENCE_ORDER: "Sentence order",
   READ_ALOUD: "Read aloud",
+  READING_CLOZE: "Reading · choose word",
+  READING_TRUE_FALSE: "Reading · True/False",
 };
 
 function formatDate(value?: string) {
@@ -135,6 +139,29 @@ function answerSummary(
             String(blocks.find((block) => String(block.id) === id)?.text ?? id),
           )
           .join(" ")
+      : "No answer";
+  }
+  if (question.type === "READING_CLOZE") {
+    const values = record(payload.blanks);
+    const blanks = objects(question.content.blanks);
+    return Object.entries(values).length
+      ? Object.entries(values)
+          .map(([blankId, optionId]) => {
+            const blank = blanks.find((item) => String(item.id) === blankId);
+            const option = objects(blank?.options).find(
+              (item) => String(item.id) === String(optionId),
+            );
+            return `${blankId}: ${String(option?.text ?? optionId)}`;
+          })
+          .join(" · ")
+      : "No answer";
+  }
+  if (question.type === "READING_TRUE_FALSE") {
+    const values = record(payload.statements);
+    return Object.entries(values).length
+      ? Object.entries(values)
+          .map(([id, value]) => `${id}: ${value === true ? "True" : "False"}`)
+          .join(" · ")
       : "No answer";
   }
   return `Recording · ${Number(payload.durationSeconds ?? 0)} seconds`;
