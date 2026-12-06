@@ -69,7 +69,7 @@ Quy tắc bảo mật quan trọng:
 3. Student bắt đầu attempt trên active version; presentation/shuffle ổn định theo attempt.
 4. Câu trả lời autosave theo revision; request sai revision bị từ chối.
 5. Submit chấm tự động; `READ_ALOUD` cần điểm thủ công.
-6. Teacher review và publish result; student chỉ thấy đáp án nếu assignment cho phép review.
+6. Teacher review, lưu điểm/nhận xét nháp và publish result; student thấy điểm/nhận xét sau publish, và chỉ thấy đáp án nếu assignment cho phép review.
 
 ### Xóa học sinh
 

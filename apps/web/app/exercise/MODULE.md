@@ -23,7 +23,8 @@ Student vào hệ thống bằng student code, xem course/assignment, nộp file
 - Save gửi toàn bộ answer snapshot + `expectedRevision`.
 - Audio upload save trước, rồi upload multipart và cập nhật revision trả về.
 - Submit có idempotency key; nếu còn activity chưa hoàn tất phải cảnh báo và cho phép quay lại.
-- Sau submit, controls bị disable và student chờ teacher publish result.
+- Có nút trở lại assignment ở đầu trang; sau submit thành công tự điều hướng về course.
+- Assignment list hiển thị trạng thái attempt; điểm và nhận xét chỉ hiện sau khi teacher publish result.
 
 ## Quy tắc renderer
 

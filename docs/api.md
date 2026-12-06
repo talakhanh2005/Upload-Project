@@ -86,11 +86,11 @@ Response includes `id`, `name`, optional `email`, and the generated `studentCode
 
 ## Teacher: Assignments
 
-| Method | Route                            | Access                                 | Definition                                                       |
-| ------ | -------------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
-| GET    | `/courses/:courseId/assignments` | Owning Teacher/Admin or scoped Student | Lists non-deleted assignments ordered by deadline.               |
-| POST   | `/courses/:courseId/assignments` | Owning Teacher/Admin                   | Creates an assignment. Creation is rejected for an ended course. |
-| PATCH  | `/assignments/:assignmentId`     | Owning Teacher/Admin                   | Updates title, instructions, deadline, or manual lock state.     |
+| Method | Route                            | Access                                 | Definition                                                                     |
+| ------ | -------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
+| GET    | `/courses/:courseId/assignments` | Owning Teacher/Admin or scoped Student | Lists non-deleted assignments ordered by deadline.                             |
+| POST   | `/courses/:courseId/assignments` | Owning Teacher/Admin                   | Creates an assignment. Creation is rejected for an ended course.               |
+| PATCH  | `/assignments/:assignmentId`     | Owning Teacher/Admin                   | Updates title, instructions, deadline, or manual lock state.                   |
 | DELETE | `/assignments/:assignmentId`     | Owning Teacher/Admin                   | Soft-deletes and locks an assignment; existing submission history is retained. |
 
 Create assignment:
@@ -150,38 +150,39 @@ Interactive assignments are separate from file submissions. Existing assignments
 
 ### Teacher authoring
 
-| Method | Route | Definition |
-| ------ | ----- | ---------- |
-| GET/POST | `/assignments/:id/exercise/draft` | Get or create the next editable version. |
-| PUT | `/assignments/:id/exercise/draft` | Save `sections`, `questions`, and `expectedRevision`. |
-| POST | `/assignments/:id/exercise/validate` | Validate all five question schemas without publishing. |
-| POST | `/assignments/:id/exercise/publish` | Publish an immutable version and make it active. |
-| POST | `/courses/:courseId/exercises/import/preview` | Parse strict MD/TXT source without committing it. |
-| POST | `/courses/:courseId/exercises/import/commit` | Atomically create/update a draft from valid import source. |
-| POST | `/courses/:courseId/exercise-assets` | Multipart image upload using field `file`. |
+| Method   | Route                                         | Definition                                                 |
+| -------- | --------------------------------------------- | ---------------------------------------------------------- |
+| GET/POST | `/assignments/:id/exercise/draft`             | Get or create the next editable version.                   |
+| PUT      | `/assignments/:id/exercise/draft`             | Save `sections`, `questions`, and `expectedRevision`.      |
+| POST     | `/assignments/:id/exercise/validate`          | Validate all five question schemas without publishing.     |
+| POST     | `/assignments/:id/exercise/publish`           | Publish an immutable version and make it active.           |
+| POST     | `/courses/:courseId/exercises/import/preview` | Parse strict MD/TXT source without committing it.          |
+| POST     | `/courses/:courseId/exercises/import/commit`  | Atomically create/update a draft from valid import source. |
+| POST     | `/courses/:courseId/exercise-assets`          | Multipart image upload using field `file`.                 |
 
 Import accepts optional YAML-style front matter followed by fenced `exercise` blocks containing strict JSON. It is limited to 1 MiB and 100 questions. Imports always remain drafts; unresolved `imageKey` values must be replaced with uploaded `imageAssetId` values before publish.
 
 ### Student attempts
 
-| Method | Route | Definition |
-| ------ | ----- | ---------- |
-| GET | `/assignments/:id/exercise` | Read the sanitized published version; answer keys are omitted. |
-| POST | `/assignments/:id/exercise/attempts` | Start or resume an in-progress attempt. |
-| GET | `/exercise-attempts/:id` | Resume answers and frozen presentation order. |
-| PATCH | `/exercise-attempts/:id/answers` | Autosave the full answer set with `expectedRevision`. |
-| POST | `/exercise-attempts/:id/audio` | Multipart voice upload with `file`, `questionId`, and `durationSeconds`. |
-| POST | `/exercise-attempts/:id/submit` | Idempotent submit and server-side grading. |
-| GET | `/exercise-attempts/:id/result` | Read published results only. |
-| GET | `/exercise-assets/:id/content` | Authorized private image/audio stream. |
+| Method | Route                                 | Definition                                                                                                        |
+| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| GET    | `/assignments/:id/exercise`           | Read the sanitized published version; answer keys are omitted.                                                    |
+| POST   | `/assignments/:id/exercise/attempts`  | Start or resume an in-progress attempt.                                                                           |
+| GET    | `/exercise-attempts/:id`              | Resume answers and frozen presentation order.                                                                     |
+| PATCH  | `/exercise-attempts/:id/answers`      | Autosave the full answer set with `expectedRevision`.                                                             |
+| POST   | `/exercise-attempts/:id/audio`        | Multipart voice upload with `file`, `questionId`, and `durationSeconds`.                                          |
+| POST   | `/exercise-attempts/:id/submit`       | Idempotent submit and server-side grading.                                                                        |
+| GET    | `/exercise-attempts/:id/result`       | Read published results only.                                                                                      |
+| GET    | `/assignments/:id/exercise/my-result` | Read the current student's latest attempt status; score and teacher feedback are included only after publication. |
+| GET    | `/exercise-assets/:id/content`        | Authorized private image/audio stream.                                                                            |
 
 `MULTIPLE_CHOICE`, `FILL_BLANK`, `IMAGE_MATCH`, and `SENTENCE_ORDER` are graded deterministically. `READ_ALOUD` changes the attempt to `NEEDS_REVIEW`; recordings accept supported browser audio MIME types, 3–120 seconds, and at most 15 MiB.
 
 ### Teacher review
 
-| Method | Route | Definition |
-| ------ | ----- | ---------- |
-| GET | `/assignments/:id/exercise/attempts` | List the assignment, enrolled students, and attempts with student names/codes for an owned assignment. |
-| GET | `/exercise-attempts/:id/review` | Read the attempt, student identity, assignment summary, and server-only version for grading. |
-| PUT | `/exercise-attempts/:id/grading` | Set manual points and mark the result ready. |
-| POST | `/exercise-attempts/:id/feedback/publish` | Publish the result for the student. |
+| Method | Route                                     | Definition                                                                                             |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GET    | `/assignments/:id/exercise/attempts`      | List the assignment, enrolled students, and attempts with student names/codes for an owned assignment. |
+| GET    | `/exercise-attempts/:id/review`           | Read the attempt, student identity, assignment summary, and server-only version for grading.           |
+| PUT    | `/exercise-attempts/:id/grading`          | Save optional `manualPoints` and draft `feedbackText`, then mark a fully graded result ready.          |
+| POST   | `/exercise-attempts/:id/feedback/publish` | Publish the result for the student.                                                                    |

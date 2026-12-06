@@ -22,6 +22,7 @@ Quản lý metadata và policy chung của bài tập trong course. Nội dung n
 
 - Teacher mutation cần ownership course; admin được phép toàn hệ thống.
 - Student chỉ list assignment của course đang enroll active.
+- Danh sách assignment sắp theo thời điểm tạo tăng dần để bài mới nằm dưới các bài cũ.
 - Assignment soft-deleted không được nhận submission/attempt mới.
 - Đổi `maxAttempts` không được làm mất lịch sử; service phải kiểm tra giá trị hợp lệ.
 - Interactive assignment chỉ hoạt động khi có published version active.

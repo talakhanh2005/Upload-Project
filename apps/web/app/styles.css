@@ -4398,6 +4398,19 @@ button {
   background: white;
   color: var(--navy);
 }
+.grading-panel .interactive-feedback {
+  grid-column: 1 / -1;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: start;
+}
+.grading-panel .interactive-feedback textarea {
+  width: 100%;
+  margin: 0;
+  border-color: #587069;
+  background: white;
+  color: var(--navy);
+  resize: vertical;
+}
 .grading-panel > div:last-child {
   display: flex;
   gap: 8px;

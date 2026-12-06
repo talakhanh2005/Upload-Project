@@ -28,6 +28,7 @@ type Attempt = {
   questionScores: Score[];
   autoPoints: number;
   manualPoints?: number;
+  teacherFeedback?: string;
   startedAt: string;
   submittedAt?: string;
 };
@@ -174,6 +175,7 @@ export default function ExerciseReviewPage() {
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [manualPoints, setManualPoints] = useState("0");
+  const [feedbackText, setFeedbackText] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [audioUrls, setAudioUrls] = useState<Record<string, string>>({});
@@ -212,6 +214,7 @@ export default function ExerciseReviewPage() {
         )) as ReviewDetail;
         setDetail(next);
         setManualPoints(String(next.attempt.manualPoints ?? 0));
+        setFeedbackText(next.attempt.teacherFeedback ?? "");
       } catch (error) {
         setMessage(
           error instanceof Error
@@ -314,9 +317,12 @@ export default function ExerciseReviewPage() {
     );
   }
 
-  async function saveGrade() {
+  async function saveReview() {
     if (!session || !detail) return;
     const points = Number(manualPoints);
+    const hasManualQuestions = detail.version.questions.some(
+      (question) => question.type === "READ_ALOUD",
+    );
     if (!Number.isFinite(points) || points < 0) {
       setMessage("Enter a valid manual score.");
       return;
@@ -328,17 +334,23 @@ export default function ExerciseReviewPage() {
         session.token,
         {
           method: "PUT",
-          body: JSON.stringify({ manualPoints: points }),
+          body: JSON.stringify({
+            ...(hasManualQuestions ? { manualPoints: points } : {}),
+            feedbackText,
+          }),
         },
       )) as Attempt;
       updateAttempt(detail.attempt._id, {
         manualPoints: updated.manualPoints,
+        teacherFeedback: updated.teacherFeedback,
         gradingStatus: updated.gradingStatus,
       });
-      setMessage("Manual score saved. The result is ready to publish.");
+      setMessage(
+        "Score and teacher comment saved. The result is ready to publish.",
+      );
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Could not save the grade",
+        error instanceof Error ? error.message : "Could not save the review",
       );
     } finally {
       setBusy(false);
@@ -637,16 +649,26 @@ export default function ExerciseReviewPage() {
                       <span>/ {manualMaximum}</span>
                     </label>
                   ) : null}
+                  <label className="interactive-feedback">
+                    Teacher comment
+                    <textarea
+                      maxLength={4000}
+                      rows={4}
+                      value={feedbackText}
+                      placeholder="Add feedback for the student (optional)"
+                      onChange={(event) => setFeedbackText(event.target.value)}
+                    />
+                  </label>
                   <div>
-                    {manualMaximum ? (
-                      <button
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() => void saveGrade()}
-                      >
-                        Save grade
-                      </button>
-                    ) : null}
+                    <button
+                      className="secondary"
+                      disabled={
+                        busy || detail.attempt.gradingStatus === "PUBLISHED"
+                      }
+                      onClick={() => void saveReview()}
+                    >
+                      Save review
+                    </button>
                     <button
                       className="primary"
                       disabled={

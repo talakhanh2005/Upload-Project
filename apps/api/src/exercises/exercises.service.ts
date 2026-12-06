@@ -42,6 +42,7 @@ import { gradeExercise } from "./exercise.grading.js";
 import { parseExerciseImport } from "./exercise-import.parser.js";
 import type {
   CommitImportDto,
+  ManualGradeDto,
   SaveAnswersDto,
   UpdateExerciseDraftDto,
 } from "./exercises.dto.js";
@@ -616,19 +617,23 @@ export class ExercisesService {
         : undefined,
     };
   }
-  async manualGrade(id: string, manualPoints: number, user: JwtPrincipal) {
+  async updateGrading(id: string, dto: ManualGradeDto, user: JwtPrincipal) {
     const attempt = await this.teacherAttempt(id, user);
     if (attempt.status !== ExerciseAttemptStatus.SUBMITTED)
       throw new BadRequestException("Attempt has not been submitted");
+    if (attempt.gradingStatus === ExerciseGradingStatus.PUBLISHED)
+      throw new ConflictException("Published results cannot be changed");
     const version = await this.versions.findById(attempt.exerciseVersionId);
     const maximum =
       version?.questions
         .filter((question) => question.type === ExerciseQuestionType.READ_ALOUD)
         .reduce((sum, question) => sum + question.points, 0) ?? 0;
-    if (manualPoints > maximum)
+    if (dto.manualPoints !== undefined && dto.manualPoints > maximum)
       throw new BadRequestException(`Manual points cannot exceed ${maximum}`);
-    attempt.manualPoints = manualPoints;
-    attempt.gradingStatus = ExerciseGradingStatus.READY_TO_PUBLISH;
+    if (dto.manualPoints !== undefined) attempt.manualPoints = dto.manualPoints;
+    attempt.teacherFeedback = dto.feedbackText?.trim() || undefined;
+    if (maximum === 0 || attempt.manualPoints !== undefined)
+      attempt.gradingStatus = ExerciseGradingStatus.READY_TO_PUBLISH;
     return attempt.save();
   }
   async publishResult(id: string, user: JwtPrincipal) {
@@ -641,6 +646,33 @@ export class ExercisesService {
       id: attempt.id,
       gradingStatus: attempt.gradingStatus,
       totalPoints: attempt.autoPoints + (attempt.manualPoints ?? 0),
+      feedbackText: attempt.teacherFeedback,
+    };
+  }
+  private async publishedResultPayload(attempt: ExerciseAttemptDocument) {
+    const version = await this.versions.findById(attempt.exerciseVersionId);
+    const assignment = await this.assignments.findById(attempt.assignmentId);
+    const maximumPoints =
+      version?.questions.reduce((sum, question) => sum + question.points, 0) ??
+      0;
+    return {
+      id: attempt.id,
+      attemptNumber: attempt.attemptNumber,
+      status: attempt.status,
+      gradingStatus: attempt.gradingStatus,
+      autoPoints: attempt.autoPoints,
+      manualPoints: attempt.manualPoints ?? 0,
+      totalPoints: attempt.autoPoints + (attempt.manualPoints ?? 0),
+      maximumPoints,
+      feedbackText: attempt.teacherFeedback,
+      questionScores: attempt.questionScores,
+      questions: assignment?.allowAnswerReview
+        ? version?.questions.map((question) => ({
+            id: question.id,
+            answerKey: question.answerKey,
+            explanation: question.explanation,
+          }))
+        : undefined,
     };
   }
   async result(id: string, user: JwtPrincipal) {
@@ -651,23 +683,22 @@ export class ExercisesService {
         status: attempt.status,
         gradingStatus: attempt.gradingStatus,
       };
-    const version = await this.versions.findById(attempt.exerciseVersionId);
-    const assignment = await this.assignments.findById(attempt.assignmentId);
-    return {
-      id: attempt.id,
-      gradingStatus: attempt.gradingStatus,
-      autoPoints: attempt.autoPoints,
-      manualPoints: attempt.manualPoints ?? 0,
-      totalPoints: attempt.autoPoints + (attempt.manualPoints ?? 0),
-      questionScores: attempt.questionScores,
-      questions: assignment?.allowAnswerReview
-        ? version?.questions.map((question) => ({
-            id: question.id,
-            answerKey: question.answerKey,
-            explanation: question.explanation,
-          }))
-        : undefined,
-    };
+    return this.publishedResultPayload(attempt);
+  }
+  async myResult(assignmentId: string, user: JwtPrincipal) {
+    const { assignment } = await this.studentAssignment(assignmentId, user);
+    const attempt = await this.attempts
+      .findOne({ assignmentId: assignment._id, studentId: asId(user.sub) })
+      .sort({ attemptNumber: -1 });
+    if (!attempt) return null;
+    if (attempt.gradingStatus !== ExerciseGradingStatus.PUBLISHED)
+      return {
+        id: attempt.id,
+        attemptNumber: attempt.attemptNumber,
+        status: attempt.status,
+        gradingStatus: attempt.gradingStatus,
+      };
+    return this.publishedResultPayload(attempt);
   }
 
   async uploadCourseAsset(
@@ -735,7 +766,7 @@ export class ExercisesService {
         ? Math.min(question.content.maxDurationSeconds, 120)
         : 120;
     const detectedMime = detectAudioMime(
-      (await readFile(file.path)).subarray(0, 16),
+      (await readFile(file.path)).subarray(0, 4096),
     );
     if (
       !detectedMime ||

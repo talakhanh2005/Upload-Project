@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import type { DragEvent } from "react";
 import {
   useCallback,
@@ -48,6 +48,7 @@ type StudentSession = { token: string; studentName: string };
 
 export default function ExercisePlayerPage() {
   const assignmentId = useParams<{ assignmentId: string }>().assignmentId;
+  const router = useRouter();
   const [session, setSession] = useState<StudentSession | null>(null);
   const [data, setData] = useState<AttemptPayload | null>(null);
   const [answers, setAnswers] = useState<
@@ -185,17 +186,13 @@ export default function ExercisePlayerPage() {
     if (!window.confirm(warning)) return;
     await save();
     try {
-      const result = (await jsonRequest(
+      await jsonRequest(
         `/exercise-attempts/${data.attempt.id}/submit`,
         session.token,
         { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } },
-      )) as { gradingStatus: string };
-      setSubmitted(true);
-      setMessage(
-        result.gradingStatus === "NEEDS_REVIEW"
-          ? "Submitted. Your teacher will review the voice question."
-          : "Submitted. Your result will appear after your teacher publishes it.",
       );
+      setSubmitted(true);
+      router.replace(`/?course=${data.courseId}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Submit failed");
     }
@@ -210,11 +207,16 @@ export default function ExercisePlayerPage() {
     const form = new FormData();
     form.append("questionId", questionId);
     form.append("durationSeconds", String(durationSeconds));
-    form.append(
-      "file",
-      blob,
-      blob.type.includes("mp4") ? "recording.m4a" : "recording.webm",
-    );
+    const extension = blob.type.includes("mp4")
+      ? "m4a"
+      : blob.type.includes("ogg")
+        ? "ogg"
+        : blob.type.includes("aac")
+          ? "aac"
+          : blob.type.includes("caf")
+            ? "caf"
+            : "webm";
+    form.append("file", blob, `recording.${extension}`);
     const response = await fetch(
       `${api}/exercise-attempts/${data.attempt.id}/audio`,
       {
@@ -248,7 +250,9 @@ export default function ExercisePlayerPage() {
     <main className="exercise-player">
       <header className="player-header">
         <div>
-          <Link href="/">← Courses</Link>
+          <Link className="quick-back" href={`/?course=${data.courseId}`}>
+            ← Back to assignments
+          </Link>
           <p className="kicker">
             Interactive exercise · attempt {data.attempt.attemptNumber}
           </p>
@@ -302,14 +306,7 @@ export default function ExercisePlayerPage() {
                 : "Ready to submit."}
           </span>
         </div>
-        {submitted ? (
-          <Link
-            className="primary return-assignments"
-            href={`/?course=${data.courseId}`}
-          >
-            ← Back to assignments
-          </Link>
-        ) : (
+        {!submitted ? (
           <button
             className="primary"
             disabled={saveState === "saving"}
@@ -317,7 +314,7 @@ export default function ExercisePlayerPage() {
           >
             Submit exercise →
           </button>
-        )}
+        ) : null}
       </footer>
     </main>
   );
@@ -1052,7 +1049,7 @@ function VoiceRecorder({
       setRecorder(next);
       setBlob(null);
       setMessage("");
-      next.start();
+      next.start(250);
       window.setTimeout(() => {
         if (next.state === "recording") next.stop();
       }, maxSeconds * 1000);

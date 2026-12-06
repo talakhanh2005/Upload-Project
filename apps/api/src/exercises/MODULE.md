@@ -44,6 +44,7 @@ Toàn bộ vòng đời interactive exercise: draft/version, import, validation,
 - Image-match được chuyển từ pairs chứa label sang hai danh sách student-safe.
 - Reading content chỉ chứa passage/options/statements; đáp án ở `answerKey`.
 - Result chỉ trả answer key khi đã publish và assignment bật `allowAnswerReview`.
+- Điểm và nhận xét giáo viên chỉ được trả cho student sau khi result đã publish.
 - Asset/audio phải được kiểm tra ownership, enrollment và file signature.
 
 ## Trạng thái chấm
@@ -51,6 +52,7 @@ Toàn bộ vòng đời interactive exercise: draft/version, import, validation,
 - Không có câu manual: sau submit là `READY_TO_PUBLISH`.
 - Có read-aloud: `NEEDS_REVIEW`; teacher nhập manual points rồi thành `READY_TO_PUBLISH`.
 - Teacher publish result -> `PUBLISHED`.
+- Teacher có thể lưu nhận xét nháp cùng bước chấm điểm trước khi publish.
 
 ## File chính
 

@@ -30,6 +30,7 @@ Teacher portal quản lý course, roster, assignment, submissions, interactive e
 - Teacher xem answer payload cùng snapshot version.
 - Auto points không sửa ở client.
 - Manual points chỉ dành cho tổng read-aloud và không vượt max.
+- Nhận xét interactive được lưu nháp cùng bước chấm và công bố cùng result.
 - Chỉ publish khi grading status sẵn sàng.
 - Audio private phải fetch kèm token và revoke object URL.
 

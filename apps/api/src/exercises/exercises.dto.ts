@@ -1,4 +1,14 @@
-import { Allow, IsArray, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import {
+  Allow,
+  IsArray,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
 
 export class UpdateExerciseDraftDto {
   @IsInt() @Min(0) expectedRevision: number;
@@ -18,5 +28,10 @@ export class SaveAnswersDto {
   @IsArray() @Allow() answers: unknown[];
 }
 export class ManualGradeDto {
-  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000) manualPoints: number;
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  manualPoints?: number;
+  @IsOptional() @IsString() @MaxLength(4000) feedbackText?: string;
 }
