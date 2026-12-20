@@ -39,6 +39,8 @@ import {
   type ExerciseAssetDocument,
 } from "./exercise-asset.schema.js";
 import { gradeExercise } from "./exercise.grading.js";
+import { buildExerciseReport } from "./exercise-report.js";
+import { sendExerciseReportMail } from "./exercise-report-mail.js";
 import { parseExerciseImport } from "./exercise-import.parser.js";
 import type {
   CommitImportDto,
@@ -520,6 +522,12 @@ export class ExercisesService {
     attempt.status = ExerciseAttemptStatus.SUBMITTED;
     attempt.autoPoints = result.autoPoints;
     attempt.questionScores = result.questionScores;
+    const report = buildExerciseReport(
+      version.questions,
+      attempt.answers,
+      result.questionScores,
+    );
+    attempt.teacherFeedback = report.suggestedFeedback;
     attempt.gradingStatus = result.needsReview
       ? ExerciseGradingStatus.NEEDS_REVIEW
       : ExerciseGradingStatus.READY_TO_PUBLISH;
@@ -527,6 +535,28 @@ export class ExercisesService {
     attempt.submissionKey = submissionKey;
     attempt.revision += 1;
     await attempt.save();
+    try {
+      const [course, assignment, student] = await Promise.all([
+        this.courses.findById(attempt.courseId).select("teacherId"),
+        this.assignments.findById(attempt.assignmentId).select("title"),
+        this.users.findById(attempt.studentId).select("name"),
+      ]);
+      const teacher = course
+        ? await this.users.findById(course.teacherId).select("email")
+        : null;
+      attempt.reportEmailStatus = await sendExerciseReportMail({
+        teacherEmail: teacher?.email,
+        studentName: student?.name ?? "Học sinh",
+        assignmentTitle: assignment?.title ?? "Bài tập",
+        attemptNumber: attempt.attemptNumber,
+        report,
+      });
+      if (attempt.reportEmailStatus === "SENT")
+        attempt.reportEmailedAt = new Date();
+      await attempt.save();
+    } catch {
+      // A notification failure must not undo an already submitted attempt.
+    }
     return {
       id: attempt.id,
       status: attempt.status,
@@ -600,9 +630,18 @@ export class ExercisesService {
         .lean(),
     ]);
     if (!version) throw new NotFoundException("Exercise version not found");
+    const report =
+      attempt.status === ExerciseAttemptStatus.SUBMITTED
+        ? buildExerciseReport(
+            version.questions,
+            attempt.answers,
+            attempt.questionScores,
+          )
+        : undefined;
     return {
       attempt,
       version,
+      report,
       student: {
         id: attempt.studentId.toString(),
         name: student?.name ?? "Unknown student",
@@ -816,16 +855,12 @@ export class ExercisesService {
     const previous = attempt.answers.find(
       (answer) => answer.questionId === questionId,
     );
-    if (previous?.payload.audioAssetId) {
-      const old = await this.assets.findOne({
-        _id: previous.payload.audioAssetId,
-        attemptId: attempt._id,
-      });
-      if (old) {
-        await this.storage.remove(old.storageKey);
-        await old.deleteOne();
-      }
-    }
+    const old = previous?.payload.audioAssetId
+      ? await this.assets.findOne({
+          _id: previous.payload.audioAssetId,
+          attemptId: attempt._id,
+        })
+      : null;
     const nextAnswer: ExerciseAnswer = {
       questionId,
       payload: { audioAssetId: asset.id, durationSeconds: safeDuration },
@@ -836,7 +871,21 @@ export class ExercisesService {
     ];
     attempt.revision += 1;
     attempt.lastSavedAt = new Date();
-    await attempt.save();
+    try {
+      await attempt.save();
+    } catch (error) {
+      await this.storage.remove(asset.storageKey);
+      await asset.deleteOne();
+      throw error;
+    }
+    if (old) {
+      try {
+        await this.storage.remove(old.storageKey);
+        await old.deleteOne();
+      } catch {
+        // The new answer is already saved; stale asset cleanup can be retried later.
+      }
+    }
     return {
       assetId: asset.id,
       durationSeconds: safeDuration,

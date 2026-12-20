@@ -68,8 +68,8 @@ Quy tắc bảo mật quan trọng:
 2. Validate phải thành công trước khi publish; published version là snapshot bất biến.
 3. Student bắt đầu attempt trên active version; presentation/shuffle ổn định theo attempt.
 4. Câu trả lời autosave theo revision; request sai revision bị từ chối.
-5. Submit chấm tự động; `READ_ALOUD` cần điểm thủ công.
-6. Teacher review, lưu điểm/nhận xét nháp và publish result; student thấy điểm/nhận xét sau publish, và chỉ thấy đáp án nếu assignment cho phép review.
+5. Submit chấm tự động, tạo báo cáo lỗi và nhận xét nháp; `READ_ALOUD` cần điểm thủ công. Nếu SMTP được cấu hình, báo cáo được gửi tới email teacher.
+6. Teacher xem báo cáo trong review, sửa điểm/nhận xét và chủ động duyệt publish result; student thấy điểm/nhận xét sau publish, và chỉ thấy đáp án nếu assignment cho phép review.
 
 ### Xóa học sinh
 

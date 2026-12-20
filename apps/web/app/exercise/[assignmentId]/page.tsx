@@ -63,6 +63,7 @@ export default function ExercisePlayerPage() {
   const [submitted, setSubmitted] = useState(false);
   const dirty = useRef(false);
   const saving = useRef(false);
+  const audioUploadInFlight = useRef(false);
   const answersRef = useRef(answers);
   const revisionRef = useRef(revision);
   useEffect(() => {
@@ -130,8 +131,10 @@ export default function ExercisePlayerPage() {
   }, [assignmentId, jsonRequest]);
 
   const save = useCallback(async () => {
-    if (!session || !data || !dirty.current || submitted || saving.current)
-      return;
+    while (saving.current || audioUploadInFlight.current)
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+    if (!session || !data || submitted) return false;
+    if (!dirty.current) return true;
     saving.current = true;
     const snapshot = JSON.stringify(answersRef.current);
     let retry = false;
@@ -156,9 +159,11 @@ export default function ExercisePlayerPage() {
       dirty.current = !unchanged;
       retry = !unchanged;
       setSaveState(unchanged ? "saved" : "unsaved");
+      return true;
     } catch (error) {
       setSaveState("unsaved");
       setMessage(error instanceof Error ? error.message : "Autosave failed");
+      return false;
     } finally {
       saving.current = false;
       if (retry) setSaveNonce((value) => value + 1);
@@ -173,7 +178,9 @@ export default function ExercisePlayerPage() {
   function answer(questionId: string, payload: Record<string, unknown>) {
     dirty.current = true;
     setSaveState("unsaved");
-    setAnswers((current) => ({ ...current, [questionId]: payload }));
+    const next = { ...answersRef.current, [questionId]: payload };
+    answersRef.current = next;
+    setAnswers(next);
   }
   async function submit() {
     if (!session || !data) return;
@@ -184,7 +191,7 @@ export default function ExercisePlayerPage() {
       ? `You still have ${incomplete} incomplete ${incomplete === 1 ? "activity" : "activities"}. Submit anyway?`
       : "Submit this attempt? You cannot change it afterwards.";
     if (!window.confirm(warning)) return;
-    await save();
+    if (!(await save())) return;
     try {
       await jsonRequest(
         `/exercise-attempts/${data.attempt.id}/submit`,
@@ -203,37 +210,57 @@ export default function ExercisePlayerPage() {
     durationSeconds: number,
   ) {
     if (!session || !data) return;
-    await save();
-    const form = new FormData();
-    form.append("questionId", questionId);
-    form.append("durationSeconds", String(durationSeconds));
-    const extension = blob.type.includes("mp4")
-      ? "m4a"
-      : blob.type.includes("ogg")
-        ? "ogg"
-        : blob.type.includes("aac")
-          ? "aac"
-          : blob.type.includes("caf")
-            ? "caf"
-            : "webm";
-    form.append("file", blob, `recording.${extension}`);
-    const response = await fetch(
-      `${api}/exercise-attempts/${data.attempt.id}/audio`,
-      {
-        method: "POST",
-        headers: { authorization: `Bearer ${session.token}` },
-        body: form,
-      },
-    );
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.message ?? "Audio upload failed");
-    const payload = { audioAssetId: result.assetId, durationSeconds };
-    setAnswers((current) => ({ ...current, [questionId]: payload }));
-    answersRef.current = { ...answersRef.current, [questionId]: payload };
-    dirty.current = false;
-    setRevision(result.revision);
-    revisionRef.current = result.revision;
-    setSaveState("saved");
+    if (!(await save()))
+      throw new Error(
+        "Please save your answers before uploading the recording.",
+      );
+    audioUploadInFlight.current = true;
+    const savedSnapshot = JSON.stringify(answersRef.current);
+    try {
+      const form = new FormData();
+      form.append("questionId", questionId);
+      form.append("durationSeconds", String(durationSeconds));
+      const extension = blob.type.includes("mp4")
+        ? "m4a"
+        : blob.type.includes("ogg")
+          ? "ogg"
+          : blob.type.includes("aac")
+            ? "aac"
+            : blob.type.includes("caf")
+              ? "caf"
+              : "webm";
+      form.append("file", blob, `recording.${extension}`);
+      const response = await fetch(
+        `${api}/exercise-attempts/${data.attempt.id}/audio`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${session.token}` },
+          body: form,
+        },
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok)
+        throw new Error(
+          Array.isArray(result.message)
+            ? result.message.join(", ")
+            : (result.message ?? "Audio upload failed"),
+        );
+      const payload = { audioAssetId: result.assetId, durationSeconds };
+      answersRef.current = { ...answersRef.current, [questionId]: payload };
+      setAnswers(answersRef.current);
+      dirty.current =
+        JSON.stringify({ ...answersRef.current, [questionId]: undefined }) !==
+        JSON.stringify({
+          ...JSON.parse(savedSnapshot),
+          [questionId]: undefined,
+        });
+      setRevision(result.revision);
+      revisionRef.current = result.revision;
+      setSaveState(dirty.current ? "unsaved" : "saved");
+    } finally {
+      audioUploadInFlight.current = false;
+      if (dirty.current) setSaveNonce((value) => value + 1);
+    }
   }
 
   if (!data)
@@ -1033,10 +1060,16 @@ function VoiceRecorder({
       next.ondataavailable = (event) =>
         event.data.size && chunks.push(event.data);
       next.onstop = () => {
-        const seconds = (Date.now() - started) / 1000;
+        const seconds = Math.min((Date.now() - started) / 1000, maxSeconds);
         const recorded = new Blob(chunks, {
           type: next.mimeType || type || "audio/webm",
         });
+        if (!recorded.size) {
+          setMessage("The recording is empty. Please record again.");
+          setRecorder(null);
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         setBlob(recorded);
         setDuration(seconds);
         setUrl((current) => {

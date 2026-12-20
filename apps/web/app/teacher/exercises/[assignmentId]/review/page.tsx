@@ -29,6 +29,7 @@ type Attempt = {
   autoPoints: number;
   manualPoints?: number;
   teacherFeedback?: string;
+  reportEmailStatus?: "SENT" | "FAILED" | "NOT_CONFIGURED";
   startedAt: string;
   submittedAt?: string;
 };
@@ -55,6 +56,19 @@ type AttemptList = {
 };
 type ReviewDetail = {
   attempt: Attempt;
+  report?: {
+    incorrectCount: number;
+    needsVoiceReview: boolean;
+    suggestedFeedback: string;
+    findings: Array<{
+      questionId: string;
+      questionNumber: number;
+      prompt: string;
+      points: number;
+      maxPoints: number;
+      issues: string[];
+    }>;
+  };
   student: Student;
   assignment?: AttemptList["assignment"];
   version: { versionNumber: number; questions: Question[] };
@@ -214,7 +228,9 @@ export default function ExerciseReviewPage() {
         )) as ReviewDetail;
         setDetail(next);
         setManualPoints(String(next.attempt.manualPoints ?? 0));
-        setFeedbackText(next.attempt.teacherFeedback ?? "");
+        setFeedbackText(
+          next.attempt.teacherFeedback ?? next.report?.suggestedFeedback ?? "",
+        );
       } catch (error) {
         setMessage(
           error instanceof Error
@@ -430,6 +446,12 @@ export default function ExerciseReviewPage() {
   const totalScore =
     (detail?.attempt.autoPoints ?? 0) +
     Number(detail?.attempt.manualPoints ?? 0);
+  const reviewDirty = Boolean(
+    detail &&
+    (feedbackText !== (detail.attempt.teacherFeedback ?? "") ||
+      (manualMaximum > 0 &&
+        Number(manualPoints) !== (detail.attempt.manualPoints ?? 0))),
+  );
 
   return (
     <main className="exercise-review-shell">
@@ -620,6 +642,51 @@ export default function ExerciseReviewPage() {
               </div>
               {detail.attempt.status === "SUBMITTED" ? (
                 <div className="grading-panel">
+                  {detail.report ? (
+                    <section
+                      className="review-report"
+                      aria-label="Automatic grading report"
+                    >
+                      <p className="kicker">Báo cáo trước khi công bố</p>
+                      <h3>{detail.report.incorrectCount} câu cần xem lại</h3>
+                      <p>
+                        {detail.report.needsVoiceReview
+                          ? "Bài ghi âm cần giáo viên nghe và chấm thủ công."
+                          : "Các câu có đáp án đã được chấm tự động."}
+                      </p>
+                      <p>
+                        {detail.attempt.reportEmailStatus === "SENT"
+                          ? "Báo cáo đã gửi email cho giáo viên."
+                          : detail.attempt.reportEmailStatus === "FAILED"
+                            ? "Gửi email thất bại. Báo cáo vẫn có ở đây."
+                            : "Email chưa được cấu hình; báo cáo có sẵn ở đây."}
+                      </p>
+                      <ul>
+                        {detail.report.findings
+                          .filter((finding) => finding.issues.length)
+                          .map((finding) => (
+                            <li key={finding.questionId}>
+                              <strong>
+                                Câu {finding.questionNumber}: {finding.prompt}
+                              </strong>
+                              <span>
+                                {" "}
+                                {finding.points}/{finding.maxPoints} điểm
+                              </span>
+                              <ul>
+                                {finding.issues.map((issue, index) => (
+                                  <li key={index}>{issue}</li>
+                                ))}
+                              </ul>
+                            </li>
+                          ))}
+                      </ul>
+                      <p>
+                        Nhận xét được tạo sẵn bên dưới. Kiểm tra và sửa trước
+                        khi duyệt.
+                      </p>
+                    </section>
+                  ) : null}
                   <div>
                     <p className="kicker">Grade & publish</p>
                     <h3>
@@ -673,6 +740,7 @@ export default function ExerciseReviewPage() {
                       className="primary"
                       disabled={
                         busy ||
+                        reviewDirty ||
                         detail.attempt.gradingStatus === "NEEDS_REVIEW" ||
                         detail.attempt.gradingStatus === "PUBLISHED"
                       }
@@ -680,7 +748,9 @@ export default function ExerciseReviewPage() {
                     >
                       {detail.attempt.gradingStatus === "PUBLISHED"
                         ? "Published"
-                        : "Publish result"}
+                        : reviewDirty
+                          ? "Save review before publishing"
+                          : "Approve & publish result"}
                     </button>
                   </div>
                 </div>

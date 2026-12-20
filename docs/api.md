@@ -183,6 +183,6 @@ Import accepts optional YAML-style front matter followed by fenced `exercise` bl
 | Method | Route                                     | Definition                                                                                             |
 | ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | GET    | `/assignments/:id/exercise/attempts`      | List the assignment, enrolled students, and attempts with student names/codes for an owned assignment. |
-| GET    | `/exercise-attempts/:id/review`           | Read the attempt, student identity, assignment summary, and server-only version for grading.           |
+| GET    | `/exercise-attempts/:id/review`           | Read the attempt, student identity, assignment summary, server-only version, and per-question grading report before publication.           |
 | PUT    | `/exercise-attempts/:id/grading`          | Save optional `manualPoints` and draft `feedbackText`, then mark a fully graded result ready.          |
 | POST   | `/exercise-attempts/:id/feedback/publish` | Publish the result for the student.                                                                    |

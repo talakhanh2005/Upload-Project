@@ -4377,6 +4377,28 @@ button {
   margin: 3px 0 6px;
   font-size: 18px;
 }
+.grading-panel .review-report {
+  grid-column: 1 / -1;
+  padding: 16px;
+  border: 1px solid #587069;
+  background: #203d36;
+}
+.review-report > ul {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding-left: 20px;
+}
+.review-report li {
+  line-height: 1.5;
+}
+.review-report li ul {
+  padding-left: 20px;
+}
+.grading-panel .review-report p {
+  margin-top: 8px;
+  font-size: 13px;
+}
 .grading-panel p {
   margin: 0;
   color: #b9c8c5;

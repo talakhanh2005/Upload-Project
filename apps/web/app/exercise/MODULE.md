@@ -22,6 +22,7 @@ Student vào hệ thống bằng student code, xem course/assignment, nộp file
 - Local answer state scope theo `questionId`; autosave debounce khoảng 1 giây.
 - Save gửi toàn bộ answer snapshot + `expectedRevision`.
 - Audio upload save trước, rồi upload multipart và cập nhật revision trả về.
+- Audio upload chờ autosave hoàn tất; nếu autosave lỗi thì không gửi bản ghi để tránh ghi đè revision.
 - Submit có idempotency key; nếu còn activity chưa hoàn tất phải cảnh báo và cho phép quay lại.
 - Có nút trở lại assignment ở đầu trang; sau submit thành công tự điều hướng về course.
 - Assignment list hiển thị trạng thái attempt; điểm và nhận xét chỉ hiện sau khi teacher publish result.

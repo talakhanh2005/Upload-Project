@@ -32,6 +32,9 @@ export class ExerciseAttempt {
   @Prop({ default: 0 }) autoPoints: number;
   @Prop() manualPoints?: number;
   @Prop({ trim: true, maxlength: 4000 }) teacherFeedback?: string;
+  @Prop({ enum: ["SENT", "FAILED", "NOT_CONFIGURED"] }) reportEmailStatus?:
+    "SENT" | "FAILED" | "NOT_CONFIGURED";
+  @Prop() reportEmailedAt?: Date;
   @Prop({ enum: ExerciseGradingStatus }) gradingStatus?: ExerciseGradingStatus;
   @Prop({ type: [MongoSchema.Types.Mixed], default: [] })
   questionScores: Array<{

@@ -35,7 +35,8 @@ Toàn bộ vòng đời interactive exercise: draft/version, import, validation,
 - Chỉ student enroll active; start cần assignment/course đang mở và còn attempt.
 - Presentation/shuffle sinh ổn định theo seed attempt và lưu trong attempt.
 - `saveAnswers` dùng revision, question ID unique và validation payload theo type.
-- Submit dùng snapshot version, chấm ở backend và đánh dấu `NEEDS_REVIEW` nếu có `READ_ALOUD`.
+- Submit dùng snapshot version, chấm ở backend, tạo báo cáo lỗi theo từng ý và nhận xét nháp; đánh dấu `NEEDS_REVIEW` nếu có `READ_ALOUD`.
+- Báo cáo chỉ dành cho teacher/admin trong review. Khi `SMTP_HOST` và `SMTP_FROM` được cấu hình, hệ thống gửi báo cáo tới email teacher; lỗi gửi mail không làm hỏng submit và trạng thái gửi hiển thị trong review.
 - Câu bỏ trống được 0; mỗi sub-item chia đều điểm của question.
 
 ## An toàn dữ liệu
@@ -52,7 +53,7 @@ Toàn bộ vòng đời interactive exercise: draft/version, import, validation,
 - Không có câu manual: sau submit là `READY_TO_PUBLISH`.
 - Có read-aloud: `NEEDS_REVIEW`; teacher nhập manual points rồi thành `READY_TO_PUBLISH`.
 - Teacher publish result -> `PUBLISHED`.
-- Teacher có thể lưu nhận xét nháp cùng bước chấm điểm trước khi publish.
+- Teacher duyệt báo cáo, có thể sửa nhận xét nháp và lưu điểm trước khi publish.
 
 ## File chính
 
@@ -60,7 +61,7 @@ Toàn bộ vòng đời interactive exercise: draft/version, import, validation,
 - `exercise-version.schema.ts`, `exercise-attempt.schema.ts`, `exercise-asset.schema.ts`.
 - `exercise.types.ts`, `exercise.validation.ts`, `exercise.grading.ts`.
 - `exercise-import.parser.ts`.
-- `exercise.validation.spec.ts`, `audio-signature.spec.ts`.
+- `exercise.validation.spec.ts`, `exercise-report.spec.ts`, `audio-signature.spec.ts`.
 
 ## Frontend liên quan
 
