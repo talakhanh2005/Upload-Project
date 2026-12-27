@@ -6,266 +6,149 @@ import Link from "next/link";
 import { VocabularyImage } from "../../../lib/vocabulary-image";
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "/api";
-type Question = {
+type Question = { id: string; title: string; imageAssetId?: string; choices: { id: string; text: string }[] };
+type Score = { score: number; questionCount: number; percent: number };
+type AttemptView = {
   id: string;
-  title: string;
-  imageAssetId?: string;
-  choices: { id: string; text: string }[];
-};
-type Check = {
-  assignment: { title: string; instructions?: string };
-  publishedRevision: number;
-  questions: Question[];
-};
-type Feedback = {
-  choiceId: string;
-  correct: boolean;
-  correctChoiceId: string;
-  explanation: string;
+  status: "IN_PROGRESS" | "COMPLETED";
+  phase: "QUESTION" | "FEEDBACK";
+  assignment: { title: string; instructions?: string; courseId: string };
+  questionIndex: number;
+  questionCount: number;
+  serverNow: string;
+  deadlineAt?: string;
+  feedbackUntil?: string;
+  question?: Question;
+  feedback?: { selectedChoiceId: string | null; correct: boolean; timedOut: boolean; correctChoiceId: string; explanation: string };
+  score?: number;
+  best?: Score | null;
 };
 type Session = { token: string };
 
-async function request<T>(
-  path: string,
-  token: string,
-  init?: RequestInit,
-): Promise<T> {
+async function request<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${api}${path}`, {
     ...init,
-    headers: {
-      authorization: `Bearer ${token}`,
-      ...(init?.body ? { "content-type": "application/json" } : {}),
-    },
+    headers: { authorization: `Bearer ${token}`, ...(init?.body ? { "content-type": "application/json" } : {}) },
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new Error(
-      Array.isArray(data.message)
-        ? data.message.join(", ")
-        : data.message || "Request failed",
-    );
+  if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || "Request failed");
   return data as T;
 }
 
 export default function VocabularyPlayer() {
   const assignmentId = useParams<{ assignmentId: string }>().assignmentId;
   const [session, setSession] = useState<Session | null>(null);
-  const [check, setCheck] = useState<Check | null>(null);
-  const [index, setIndex] = useState(0);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [rightCount, setRightCount] = useState(0);
+  const [attempt, setAttempt] = useState<AttemptView | null>(null);
+  const [clockOffset, setClockOffset] = useState(0);
+  const [now, setNow] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [finished, setFinished] = useState(false);
-  const tried = useRef(new Set<string>());
+  const answerInFlight = useRef(false);
+  const nextInFlight = useRef(false);
 
-  const load = useCallback(
-    async (active: Session) => {
-      try {
-        const loaded = await request<Check>(
-          `/assignments/${assignmentId}/vocabulary`,
-          active.token,
-        );
-        setCheck(loaded);
-        setIndex(0);
-        setFeedback(null);
-        setRightCount(0);
-        setFinished(false);
-        setMessage("");
-        tried.current.clear();
-      } catch (error) {
-        setMessage((error as Error).message);
-      }
-    },
-    [assignmentId],
-  );
+  const accept = useCallback((loaded: AttemptView) => {
+    setAttempt(loaded);
+    setClockOffset(Date.parse(loaded.serverNow) - Date.now());
+    setNow(Date.now());
+    setMessage("");
+  }, []);
+  const start = useCallback(async (active: Session) => {
+    setBusy(true);
+    try {
+      accept(await request<AttemptView>(`/assignments/${assignmentId}/vocabulary/attempts`, active.token, { method: "POST" }));
+    } catch (error) { setMessage((error as Error).message); }
+    finally { setBusy(false); }
+  }, [accept, assignmentId]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const raw = sessionStorage.getItem("studentSession");
-      if (!raw) {
-        setMessage("Sign in with your student ID first.");
-        return;
-      }
-      const active = JSON.parse(raw) as Session;
-      setSession(active);
-      void load(active);
+      if (!raw) { setMessage("Sign in with your student ID first."); return; }
+      try {
+        const active = JSON.parse(raw) as Session;
+        setSession(active);
+        void start(active);
+      } catch { setMessage("Sign in with your student ID first."); }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [start]);
 
-  const question = check?.questions[index];
-  async function choose(choiceId: string) {
-    if (!session || !check || !question || busy || feedback) return;
+  const sendAnswer = useCallback(async (choiceId?: string) => {
+    if (!session || !attempt || !attempt.question || attempt.status !== "IN_PROGRESS" || attempt.phase !== "QUESTION" || answerInFlight.current) return;
+    answerInFlight.current = true;
     setBusy(true);
-    setMessage("");
     try {
-      const result = await request<Feedback>(
-        `/assignments/${assignmentId}/vocabulary/answer`,
-        session.token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            questionId: question.id,
-            choiceId,
-            publishedRevision: check.publishedRevision,
-          }),
-        },
-      );
-      setFeedback(result);
-      if (result.correct && !tried.current.has(question.id))
-        setRightCount((count) => count + 1);
-      tried.current.add(question.id);
-    } catch (error) {
-      setMessage((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function next() {
-    if (!check) return;
-    if (index === check.questions.length - 1) setFinished(true);
-    else {
-      setIndex(index + 1);
-      setFeedback(null);
-      setMessage("");
-    }
-  }
-  function retry() {
-    setFeedback(null);
-    setMessage("");
-  }
+      accept(await request<AttemptView>(`/vocabulary-attempts/${attempt.id}/answer`, session.token, {
+        method: "POST", body: JSON.stringify({ questionId: attempt.question.id, ...(choiceId ? { choiceId } : {}) }),
+      }));
+    } catch (error) { setMessage((error as Error).message); }
+    finally { answerInFlight.current = false; setBusy(false); }
+  }, [accept, attempt, session]);
+  const advance = useCallback(async () => {
+    if (!session || !attempt || attempt.status !== "IN_PROGRESS" || attempt.phase !== "FEEDBACK" || nextInFlight.current) return;
+    nextInFlight.current = true;
+    setBusy(true);
+    try {
+      accept(await request<AttemptView>(`/vocabulary-attempts/${attempt.id}/next`, session.token, { method: "POST" }));
+    } catch (error) { setMessage((error as Error).message); }
+    finally { nextInFlight.current = false; setBusy(false); }
+  }, [accept, attempt, session]);
 
-  return (
-    <main className="vocab-play-page">
-      <header className="vocab-play-header">
-        <Link href="/">← Assignments</Link>
-        <strong>Vocabulary Check</strong>
-        <span>
-          {check && !finished
-            ? `Question ${index + 1} / ${check.questions.length}`
-            : "Practice mode"}
-        </span>
-      </header>
-      {message && (
-        <div className="vocab-play-alert" role="alert">
-          {message}{" "}
-          {session && (
-            <button type="button" onClick={() => void load(session)}>
-              Reload
-            </button>
-          )}
+  useEffect(() => {
+    if (!attempt || attempt.status === "COMPLETED") return;
+    const deadline = attempt.phase === "QUESTION" ? attempt.deadlineAt : attempt.feedbackUntil;
+    if (!deadline) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 100);
+    const delay = Math.max(0, Date.parse(deadline) - (Date.now() + clockOffset));
+    const timer = window.setTimeout(() => {
+      if (attempt.phase === "QUESTION") void sendAnswer();
+      else void advance();
+    }, delay + 20);
+    return () => { window.clearInterval(tick); window.clearTimeout(timer); };
+  }, [attempt, clockOffset, sendAnswer, advance]);
+
+  const question = attempt?.question;
+  const deadline = attempt?.phase === "QUESTION" ? attempt.deadlineAt : attempt?.feedbackUntil;
+  const remainingMs = deadline ? Math.max(0, Date.parse(deadline) - (now + clockOffset)) : 0;
+  const seconds = Math.ceil(remainingMs / 1000);
+  const returnUrl = attempt ? `/?course=${attempt.assignment.courseId}&tab=vocabulary` : "/";
+
+  return <main className="vocab-play-page">
+    <header className="vocab-play-header">
+      <Link href={returnUrl}>← Vocabulary Check</Link>
+      <strong>Vocabulary Check</strong>
+      <span>{attempt?.status === "IN_PROGRESS" ? `Question ${attempt.questionIndex + 1} / ${attempt.questionCount}` : "Practice mode"}</span>
+    </header>
+    {message && <div className="vocab-play-alert" role="alert">{message} {session && <button type="button" onClick={() => void start(session)}>Retry connection</button>}</div>}
+    {!attempt ? <div className="vocab-play-loading">Loading your check…</div> : attempt.status === "COMPLETED" ?
+      <section className="vocab-finish">
+        <span className="vocab-finish-icon">★</span><p>Practice complete</p><h1>{attempt.assignment.title}</h1>
+        <strong>{attempt.score} / {attempt.questionCount} correct</strong>
+        {attempt.best && <span>Personal best: {attempt.best.score}/{attempt.best.questionCount} ({attempt.best.percent}%)</span>}
+        <button type="button" disabled={busy} onClick={() => session && void start(session)}>Practice again ↻</button>
+        <Link href={returnUrl}>Back to Vocabulary Check</Link>
+      </section> : question && <>
+        <div className="vocab-progress"><span style={{ width: `${((attempt.questionIndex + 1) / attempt.questionCount) * 100}%` }} /></div>
+        <div className="vocab-timer-row" aria-live="off">
+          <strong>{attempt.phase === "QUESTION" ? `${seconds}s to answer` : `Next question in ${seconds}s`}</strong>
+          <div className="vocab-timer-track"><span style={{ width: `${Math.min(100, Math.max(0, remainingMs / (attempt.phase === "QUESTION" ? 8000 : 2000) * 100))}%` }} /></div>
         </div>
-      )}
-      {!check ? (
-        <div className="vocab-play-loading">Loading your check…</div>
-      ) : finished ? (
-        <section className="vocab-finish">
-          <span className="vocab-finish-icon">★</span>
-          <p>Practice complete</p>
-          <h1>{check.assignment.title}</h1>
-          <strong>
-            {rightCount} of {check.questions.length} correct on the first try
-          </strong>
-          <span>You can practice as many times as you like.</span>
-          <button type="button" onClick={() => session && void load(session)}>
-            Practice again ↻
-          </button>
-          <Link href="/">Back to assignments</Link>
+        <section className={`vocab-play-card ${question.imageAssetId ? "has-image" : ""}`}>
+          <div className="vocab-question-side">
+            <p className="vocab-overline">{attempt.assignment.title}</p><h1>{question.title}</h1>
+            {attempt.assignment.instructions && <p className="vocab-instructions">{attempt.assignment.instructions}</p>}
+            <div className="vocab-play-choices">{question.choices.map((choice, choiceIndex) => {
+              const feedback = attempt.feedback;
+              const state = feedback ? choice.id === feedback.correctChoiceId ? "correct" : choice.id === feedback.selectedChoiceId ? "incorrect" : "muted" : "";
+              return <button type="button" key={choice.id} className={`vocab-play-choice ${state}`} disabled={busy || attempt.phase !== "QUESTION" || remainingMs <= 0} onClick={() => void sendAnswer(choice.id)}><span>{String.fromCharCode(65 + choiceIndex)}</span>{choice.text}{feedback && choice.id === feedback.correctChoiceId && <b>✓</b>}{feedback && choice.id === feedback.selectedChoiceId && !feedback.correct && <b>×</b>}</button>;
+            })}</div>
+            {attempt.feedback && <div className={`vocab-feedback ${attempt.feedback.correct ? "right" : "wrong"}`} role="status">
+              <strong>{attempt.feedback.timedOut ? "Time's up!" : attempt.feedback.correct ? "Correct!" : "Not quite. The correct answer is highlighted above."}</strong>
+              {attempt.feedback.explanation && <p>{attempt.feedback.explanation}</p>}
+            </div>}
+          </div>
+          {question.imageAssetId && session && <div className="vocab-visual-side"><VocabularyImage key={`${question.id}:${question.imageAssetId}`} assetId={question.imageAssetId} token={session.token} alt={question.title} /></div>}
         </section>
-      ) : (
-        question && (
-          <>
-            <div className="vocab-progress">
-              <span
-                style={{
-                  width: `${((index + 1) / check.questions.length) * 100}%`,
-                }}
-              />
-            </div>
-            <section
-              className={`vocab-play-card ${question.imageAssetId ? "has-image" : ""}`}
-            >
-              <div className="vocab-question-side">
-                <p className="vocab-overline">{check.assignment.title}</p>
-                <h1>{question.title}</h1>
-                {check.assignment.instructions && (
-                  <p className="vocab-instructions">
-                    {check.assignment.instructions}
-                  </p>
-                )}
-                <div className="vocab-play-choices">
-                  {question.choices.map((choice, choiceIndex) => {
-                    const state = feedback
-                      ? choice.id === feedback.correctChoiceId
-                        ? "correct"
-                        : choice.id === feedback.choiceId
-                          ? "incorrect"
-                          : "muted"
-                      : "";
-                    return (
-                      <button
-                        type="button"
-                        key={choice.id}
-                        className={`vocab-play-choice ${state}`}
-                        disabled={busy || Boolean(feedback)}
-                        onClick={() => void choose(choice.id)}
-                      >
-                        <span>{String.fromCharCode(65 + choiceIndex)}</span>
-                        {choice.text}
-                        {feedback && choice.id === feedback.correctChoiceId && (
-                          <b>✓</b>
-                        )}
-                        {feedback &&
-                          choice.id === feedback.choiceId &&
-                          !feedback.correct && <b>×</b>}
-                      </button>
-                    );
-                  })}
-                </div>
-                {feedback && (
-                  <div
-                    className={`vocab-feedback ${feedback.correct ? "right" : "wrong"}`}
-                    role="status"
-                  >
-                    <strong>
-                      {feedback.correct
-                        ? "Correct!"
-                        : "Not quite. The correct answer is highlighted above."}
-                    </strong>
-                    {feedback.explanation && <p>{feedback.explanation}</p>}
-                    <div>
-                      <button type="button" onClick={next}>
-                        {index === check.questions.length - 1
-                          ? "See results →"
-                          : "Next question →"}
-                      </button>
-                      {!feedback.correct && (
-                        <button
-                          type="button"
-                          className="vocab-try-again"
-                          onClick={retry}
-                        >
-                          Try again
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-              {question.imageAssetId && session && (
-                <div className="vocab-visual-side">
-                  <VocabularyImage
-                    key={`${question.id}:${question.imageAssetId}`}
-                    assetId={question.imageAssetId}
-                    token={session.token}
-                    alt={question.title}
-                  />
-                </div>
-              )}
-            </section>
-          </>
-        )
-      )}
-    </main>
-  );
+      </>}
+  </main>;
 }

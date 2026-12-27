@@ -11,9 +11,10 @@ import {
   ExerciseAsset,
   ExerciseAssetSchema,
 } from "../exercises/exercise-asset.schema.js";
-import { VocabularyController } from "./vocabulary.controller.js";
+import { VocabularyController, VocabularyAttemptsController, VocabularyScoresController } from "./vocabulary.controller.js";
 import { VocabularyService } from "./vocabulary.service.js";
 import { VocabularyCheck, VocabularyCheckSchema } from "./vocabulary.schema.js";
+import { VocabularyAttempt, VocabularyAttemptSchema } from "./vocabulary-attempt.schema.js";
 
 @Module({
   imports: [
@@ -24,9 +25,10 @@ import { VocabularyCheck, VocabularyCheckSchema } from "./vocabulary.schema.js";
       { name: Enrollment.name, schema: EnrollmentSchema },
       { name: ExerciseAsset.name, schema: ExerciseAssetSchema },
       { name: VocabularyCheck.name, schema: VocabularyCheckSchema },
+      { name: VocabularyAttempt.name, schema: VocabularyAttemptSchema },
     ]),
   ],
-  controllers: [VocabularyController],
+  controllers: [VocabularyController, VocabularyAttemptsController, VocabularyScoresController],
   providers: [VocabularyService],
 })
 export class VocabularyModule {}

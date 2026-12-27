@@ -2,10 +2,13 @@
 
 ## 1. Mục tiêu
 
-Folio là hệ thống quản lý lớp học và nộp bài dành cho giáo viên, học sinh và quản trị viên. Hệ thống hỗ trợ hai loại assignment:
+Folio là hệ thống quản lý lớp học và nộp bài dành cho giáo viên, học sinh và quản trị viên. Hệ thống hỗ trợ ba loại assignment:
 
 - **File upload**: học sinh nộp ảnh, PDF, tài liệu Office hoặc văn bản.
 - **Interactive exercise**: bài tập tương tác gồm multiple choice, điền chỗ trống, ghép ảnh, sắp xếp câu và đọc thành tiếng.
+- **Vocabulary Check**: bài luyện trắc nghiệm từng câu, có thời gian và lưu điểm cao nhất.
+
+Giáo viên có thể kèm ảnh vào câu hỏi Vocabulary Check; học sinh nhận phản hồi tức thì và làm lại toàn bộ không giới hạn.
 
 Mục tiêu hiện tại là cung cấp một luồng đơn giản: quản trị viên tạo giáo viên, giáo viên tạo hoặc tìm học sinh, tổ chức course và assignment, học sinh làm bài, sau đó giáo viên chấm và công bố phản hồi.
 
@@ -42,6 +45,7 @@ docs/      # Tài liệu API và phân tích
 - Ghi âm câu đọc thành tiếng.
 - Quay lại danh sách assignment sau khi hoàn tất.
 - Xem phản hồi khi giáo viên đã publish.
+- Luyện Vocabulary Check theo từng câu, xem điểm cao nhất và làm lại toàn bộ không giới hạn.
 
 ### Giáo viên
 
@@ -52,6 +56,7 @@ docs/      # Tài liệu API và phân tích
 - Enroll học sinh đang active vào course của mình.
 - Tạo, sửa, archive course và quản lý roster.
 - Tạo file-upload assignment hoặc interactive assignment.
+- Tạo và publish Vocabulary Check trong tab riêng.
 - Cấu hình tối đa 1–10 attempts khi tạo hoặc sau khi tạo assignment.
 - Xây dựng, validate và publish interactive exercise.
 - Xem bài nộp, tải file, chấm bài và publish feedback/result.
@@ -63,7 +68,7 @@ docs/      # Tài liệu API và phân tích
 - Ban học sinh bằng soft delete; enrollment đang active sẽ bị đình chỉ.
 - Restore học sinh bị ban và khôi phục enrollment đã đình chỉ.
 - Xoá cứng học sinh đã bị ban sau bước xác nhận thứ hai.
-- Khi xoá cứng, hệ thống dọn user, enrollment, submission, interactive attempt, asset và file lưu trữ liên quan.
+- Khi xoá cứng, hệ thống dọn user, enrollment, submission, interactive attempt, Vocabulary Check attempt, asset và file lưu trữ liên quan.
 
 ## 4. Luồng nghiệp vụ chính
 

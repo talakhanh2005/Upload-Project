@@ -6,10 +6,9 @@
 
 ## Luồng
 
-- Dùng `studentSession`, gọi GET student-safe của Vocabulary module.
-- Sau khi chọn, gọi POST answer rồi đánh dấu lựa chọn đúng/sai và hiện giải thích.
-- Có thể thử lại câu hoặc chuyển câu tiếp. Cuối lượt có thể làm lại toàn bộ không giới hạn.
-- Điểm cuối lượt chỉ là thống kê tại client của lần chọn đầu; không lưu lên server.
+- Dùng `studentSession`, gọi POST start/resume để nhận đúng một câu hiện tại và thời hạn do server cấp.
+- Mỗi câu có tối đa 8 giây; một lựa chọn được ghi một lần. Hết giờ tự gửi answer trống. Hiện đúng/sai và giải thích trong 2 giây rồi tự gọi next.
+- Cuối lượt hiện điểm và điểm cao nhất lưu tại server; có thể làm lại toàn bộ không giới hạn.
 - Ảnh private được fetch kèm JWT, tạo object URL và revoke khi đổi câu.
 
 ## Liên quan

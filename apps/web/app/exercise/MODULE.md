@@ -8,6 +8,7 @@ Vocabulary Check có player riêng tại `app/vocabulary`; không dùng state/au
 ## Route và session
 
 - `/`: student access, course list, assignment list và file-upload flow.
+- Course và assignment mới nhất ở trên; assignment và Vocabulary Check có tab riêng. Card Vocabulary Check hiện điểm cao nhất của student.
 - `/exercise/[assignmentId]`: bắt đầu/resume interactive attempt.
 - Session key: `studentSession`; token ngắn hạn do `/auth/student/access` cấp.
 

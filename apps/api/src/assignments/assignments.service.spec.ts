@@ -51,7 +51,7 @@ describe("AssignmentsService authorization", () => {
     ).rejects.toThrow();
   });
 
-  it("lists older assignments before newly created assignments", async () => {
+  it("lists newly created assignments before older assignments", async () => {
     const lean = jest.fn().mockResolvedValue([]);
     const sort = jest.fn().mockReturnValue({ lean });
     const find = jest.fn().mockReturnValue({ sort });
@@ -66,6 +66,6 @@ describe("AssignmentsService authorization", () => {
       role: Role.TEACHER,
     });
 
-    expect(sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
+    expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
   });
 });

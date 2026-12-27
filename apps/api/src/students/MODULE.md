@@ -16,7 +16,7 @@ Tìm kiếm/tạo học sinh, phân quyền quản lý hồ sơ, ban/restore và
 - Create sinh student code unique và lưu creator teacher nếu người tạo là teacher.
 - Soft-delete đặt inactive/deletedAt và đình chỉ enrollment active bằng cờ `suspendedByStudentDeletion`.
 - Restore kích hoạt hồ sơ và chỉ khôi phục enrollment có cờ đình chỉ do deletion.
-- Permanent delete yêu cầu hồ sơ đã soft-delete, rồi dọn storage trước khi xóa submission, attempt, asset, enrollment và user.
+- Permanent delete yêu cầu hồ sơ đã soft-delete, rồi dọn storage trước khi xóa submission, exercise attempt, Vocabulary Check attempt, asset, enrollment và user.
 
 ## Invariants
 

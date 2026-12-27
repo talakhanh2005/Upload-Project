@@ -9,6 +9,7 @@ import { Submission, SubmissionSchema } from "../submissions/submission.schema.j
 import { User, UserSchema } from "../users/user.schema.js";
 import { StudentsController } from "./students.controller.js";
 import { StudentsService } from "./students.service.js";
+import { VocabularyAttempt, VocabularyAttemptSchema } from "../vocabulary/vocabulary-attempt.schema.js";
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { StudentsService } from "./students.service.js";
       { name: Submission.name, schema: SubmissionSchema },
       { name: ExerciseAttempt.name, schema: ExerciseAttemptSchema },
       { name: ExerciseAsset.name, schema: ExerciseAssetSchema },
+      { name: VocabularyAttempt.name, schema: VocabularyAttemptSchema },
     ]),
   ],
   controllers: [StudentsController],

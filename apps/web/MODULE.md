@@ -14,6 +14,7 @@ Next.js App Router cung cấp ba trải nghiệm trong cùng ứng dụng:
 - Session nằm trong `sessionStorage`; đây là client-side portal nên các page chính là Client Components.
 - Request gửi JWT qua `Authorization: Bearer <token>`.
 - UI có thể ẩn hành động theo role/capability nhưng backend vẫn là nơi quyết định quyền.
+- Danh sách course và assignment ưu tiên bài mới nhất; student và teacher có tab Vocabulary Check riêng trong course.
 - File/ảnh/audio private được fetch kèm Authorization rồi tạo object URL; phải revoke URL khi không dùng.
 
 ## Quy tắc Next.js

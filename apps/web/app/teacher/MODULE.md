@@ -7,6 +7,7 @@ Teacher portal quản lý course, roster, assignment, submissions, interactive e
 ## Route
 
 - `/teacher`: login và dashboard course/assignment/student.
+- Course và assignment mới nhất ở trên; Vocabulary Check có tab riêng khỏi bài upload file/interactive.
 - `/teacher/exercises/[assignmentId]`: visual editor, import, validate, save draft, publish.
 - `/teacher/exercises/[assignmentId]/review`: danh sách attempt, xem câu trả lời, chấm read-aloud và publish result.
 - `/teacher/vocabulary/[assignmentId]`: tạo/sửa câu hỏi trắc nghiệm, upload ảnh, lưu draft và publish Vocabulary Check.

@@ -16,198 +16,136 @@ jest.mock("@nestjs/mongoose", () => ({
 }));
 
 import { Types } from "mongoose";
-import {
-  AssignmentKind,
-  CourseStatus,
-  EditorStatus,
-  Role,
-} from "../common/domain.js";
+import { AssignmentKind, CourseStatus, EditorStatus, Role } from "../common/domain.js";
 import { VocabularyService } from "./vocabulary.service.js";
-import {
-  studentQuestions,
-  validateVocabularyQuestions,
-} from "./vocabulary.validation.js";
+import { validateVocabularyQuestions } from "./vocabulary.validation.js";
 
 const studentId = new Types.ObjectId();
 const assignmentId = new Types.ObjectId();
 const courseId = new Types.ObjectId();
 const question = {
-  id: "q1",
-  title: "Meaning of bright?",
-  choices: [
-    { id: "a", text: "Shiny" },
-    { id: "b", text: "Quiet" },
-  ],
-  correctChoiceId: "a",
-  explanation: "Bright means full of light.",
+  id: "q1", title: "Meaning of bright?",
+  choices: [{ id: "a", text: "Shiny" }, { id: "b", text: "Quiet" }],
+  correctChoiceId: "a", explanation: "Bright means full of light.",
 };
 const student = { sub: studentId.toString(), role: Role.STUDENT };
 
-function serviceFor(
-  overrides: {
-    enrolled?: boolean;
-    status?: EditorStatus;
-    revision?: number;
-  } = {},
-) {
+function fixture(options: { enrolled?: boolean; editorStatus?: EditorStatus; teacherId?: Types.ObjectId } = {}) {
   const assignment = {
-    _id: assignmentId,
-    courseId,
-    kind: AssignmentKind.VOCABULARY_CHECK,
-    editorStatus: overrides.status ?? EditorStatus.PUBLISHED,
-    isManuallyLocked: false,
+    _id: assignmentId, courseId, kind: AssignmentKind.VOCABULARY_CHECK,
+    editorStatus: options.editorStatus ?? EditorStatus.PUBLISHED,
+    isManuallyLocked: false, title: "Vocabulary", instructions: "Choose one", save: jest.fn(),
   };
-  return new VocabularyService(
+  const attempt = {
+    _id: new Types.ObjectId(), id: new Types.ObjectId().toString(),
+    assignmentId, courseId, studentId, questions: [question], questionCount: 1,
+    publishedRevision: 1, status: "IN_PROGRESS" as const, phase: "QUESTION" as const,
+    currentIndex: 0, questionStartedAt: new Date(), score: 0, revision: 0,
+  };
+  const check = {
+    draftQuestions: [question], publishedQuestions: [question], publishedRevision: 1,
+    publishedAt: new Date(), save: jest.fn(),
+  };
+  const attempts = {
+    findOne: jest.fn().mockResolvedValue(attempt),
+    create: jest.fn().mockResolvedValue(attempt),
+    findOneAndUpdate: jest.fn(),
+    findById: jest.fn(),
+    aggregate: jest.fn().mockResolvedValue([]),
+  };
+  const checks = { findOne: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(check) }) };
+  const service = new VocabularyService(
     { findOne: jest.fn().mockResolvedValue(assignment) } as never,
-    {
-      findById: jest.fn().mockResolvedValue({ status: CourseStatus.ACTIVE }),
-    } as never,
-    {
-      exists: jest
-        .fn()
-        .mockResolvedValue(
-          overrides.enrolled === false ? null : { _id: studentId },
-        ),
-    } as never,
-    {} as never,
-    {
-      findOne: jest.fn().mockReturnValue({
-        lean: jest.fn().mockResolvedValue({
-          publishedAt: new Date(),
-          publishedRevision: overrides.revision ?? 1,
-          publishedQuestions: [question],
-        }),
-      }),
-    } as never,
+    { findById: jest.fn().mockResolvedValue({ status: CourseStatus.ACTIVE, teacherId: options.teacherId ?? studentId }) } as never,
+    { exists: jest.fn().mockResolvedValue(options.enrolled === false ? null : { _id: studentId }) } as never,
+    {} as never, checks as never, attempts as never,
   );
+  return { service, assignment, attempt, attempts, checks, check };
 }
 
 describe("Vocabulary Check", () => {
-  it("keeps the answer and explanation out of the student question payload", async () => {
-    const result = await serviceFor().play(assignmentId.toString(), student);
-    expect(result.questions[0]).toEqual({
-      id: "q1",
-      title: question.title,
-      choices: question.choices,
-    });
-    expect(JSON.stringify(result)).not.toContain("correctChoiceId");
-    expect(JSON.stringify(result)).not.toContain("Bright means");
+  it("never sends answer keys or explanations before a response", async () => {
+    const { service } = fixture();
+    const metadata = await service.play(assignmentId.toString(), student);
+    const started = await service.start(assignmentId.toString(), student);
+    expect(metadata).toMatchObject({ questionCount: 1 });
+    expect(metadata).not.toHaveProperty("questions");
+    expect(started).toMatchObject({ status: "IN_PROGRESS", questionIndex: 0 });
+    expect(JSON.stringify(started)).not.toContain("correctChoiceId");
+    expect(JSON.stringify(started)).not.toContain("Bright means full of light");
+    expect(started).toHaveProperty("deadlineAt");
   });
 
-  it("returns instant feedback for a selected answer", async () => {
-    const result = await serviceFor().answer(
-      assignmentId.toString(),
-      {
-        questionId: "q1",
-        choiceId: "b",
-        publishedRevision: 1,
-      },
-      student,
-    );
-    expect(result).toMatchObject({
-      correct: false,
-      correctChoiceId: "a",
-      explanation: question.explanation,
-    });
-  });
-
-  it("rejects students outside the course and unpublished checks", async () => {
-    await expect(
-      serviceFor({ enrolled: false }).play(assignmentId.toString(), student),
-    ).rejects.toThrow();
-    await expect(
-      serviceFor({ status: EditorStatus.DRAFT }).play(
-        assignmentId.toString(),
-        student,
-      ),
-    ).rejects.toThrow();
-  });
-
-  it("requires course ownership before a teacher can read the draft", async () => {
-    const service = new VocabularyService(
-      {
-        findOne: jest
-          .fn()
-          .mockResolvedValue({
-            _id: assignmentId,
-            courseId,
-            kind: AssignmentKind.VOCABULARY_CHECK,
-          }),
-      } as never,
-      {
-        findById: jest
-          .fn()
-          .mockResolvedValue({ teacherId: new Types.ObjectId() }),
-      } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
-    await expect(
-      service.getDraft(assignmentId.toString(), {
-        sub: studentId.toString(),
-        role: Role.TEACHER,
-      }),
-    ).rejects.toThrow();
-  });
-
-  it("publishes a copy of the draft without changing the draft", async () => {
-    const assignment = {
-      _id: assignmentId,
-      courseId,
-      kind: AssignmentKind.VOCABULARY_CHECK,
-      editorStatus: EditorStatus.DRAFT,
-      save: jest.fn(),
+  it("records a wrong choice once and prevents a second answer to the same question", async () => {
+    const { service, attempt, attempts } = fixture();
+    const feedbackAttempt = {
+      ...attempt, phase: "FEEDBACK" as const, selectedChoiceId: "b", isCorrect: false,
+      timedOut: false, feedbackUntil: new Date(Date.now() + 2000), revision: 1,
     };
-    const check = {
-      draftQuestions: [question],
-      publishedQuestions: [],
-      publishedRevision: 0,
-      publishedAt: undefined as Date | undefined,
-      save: jest.fn(),
-    };
-    const service = new VocabularyService(
-      { findOne: jest.fn().mockResolvedValue(assignment) } as never,
-      {
-        findById: jest.fn().mockResolvedValue({ teacherId: studentId }),
-      } as never,
-      {} as never,
-      {} as never,
-      { findOne: jest.fn().mockResolvedValue(check) } as never,
-    );
-    await service.publish(assignmentId.toString(), {
-      sub: studentId.toString(),
-      role: Role.TEACHER,
+    attempts.findOne.mockResolvedValueOnce(attempt).mockResolvedValueOnce(feedbackAttempt);
+    attempts.findOneAndUpdate.mockResolvedValue(feedbackAttempt);
+    const first = await service.answerAttempt(attempt._id.toString(), { questionId: "q1", choiceId: "b" }, student);
+    const second = await service.answerAttempt(attempt._id.toString(), { questionId: "q1", choiceId: "a" }, student);
+    expect(first).toMatchObject({ feedback: { correct: false, correctChoiceId: "a" } });
+    expect(second).toMatchObject({ feedback: { correct: false } });
+    expect(attempts.findOneAndUpdate).toHaveBeenCalledTimes(1);
+    expect(attempts.findOneAndUpdate.mock.calls[0][1].$inc.score).toBe(0);
+  });
+
+  it("marks an answer after eight seconds as timed out with zero points", async () => {
+    const { service, attempt, attempts } = fixture();
+    attempt.questionStartedAt = new Date(Date.now() - 9000);
+    attempts.findOneAndUpdate.mockResolvedValue({
+      ...attempt, phase: "FEEDBACK", selectedChoiceId: null, isCorrect: false,
+      timedOut: true, feedbackUntil: new Date(Date.now() + 2000),
     });
-    expect(check.publishedQuestions).toEqual([question]);
+    const result = await service.answerAttempt(attempt._id.toString(), { questionId: "q1", choiceId: "a" }, student);
+    expect(result).toMatchObject({ feedback: { timedOut: true, correct: false } });
+    expect(attempts.findOneAndUpdate.mock.calls[0][1].$set.selectedChoiceId).toBeNull();
+    expect(attempts.findOneAndUpdate.mock.calls[0][1].$inc.score).toBe(0);
+  });
+
+  it("does not apply a delayed answer to the next question", async () => {
+    const { service, attempt, attempts } = fixture();
+    attempt.questions = [question, { ...question, id: "q2" }];
+    attempt.questionCount = 2;
+    attempt.currentIndex = 1;
+    const result = await service.answerAttempt(attempt._id.toString(), { questionId: "q1", choiceId: "a" }, student);
+    expect(result).toMatchObject({ questionIndex: 1, question: { id: "q2" } });
+    expect(attempts.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it("waits through feedback before finishing and reports the server best score", async () => {
+    const { service, attempt, attempts } = fixture();
+    const feedback = { ...attempt, phase: "FEEDBACK" as const, feedbackUntil: new Date(Date.now() + 2000) };
+    attempts.findOne.mockResolvedValueOnce(feedback).mockResolvedValueOnce({ ...feedback, feedbackUntil: new Date(Date.now() - 1000) });
+    const early = await service.next(attempt._id.toString(), student);
+    expect(early).toMatchObject({ phase: "FEEDBACK" });
+    expect(attempts.findOneAndUpdate).not.toHaveBeenCalled();
+    attempts.findOneAndUpdate.mockResolvedValue({ ...feedback, status: "COMPLETED", score: 1 });
+    attempts.aggregate.mockResolvedValue([{ _id: assignmentId, score: 1, questionCount: 1, ratio: 1 }]);
+    const done = await service.next(attempt._id.toString(), student);
+    expect(done).toMatchObject({ status: "COMPLETED", score: 1, best: { percent: 100 } });
+  });
+
+  it("requires enrollment and publication for student access", async () => {
+    await expect(fixture({ enrolled: false }).service.start(assignmentId.toString(), student)).rejects.toThrow();
+    await expect(fixture({ editorStatus: EditorStatus.DRAFT }).service.start(assignmentId.toString(), student)).rejects.toThrow();
+  });
+
+  it("requires course ownership to edit and publishes a separate snapshot", async () => {
+    await expect(fixture({ teacherId: new Types.ObjectId() }).service.getDraft(assignmentId.toString(), {
+      sub: studentId.toString(), role: Role.TEACHER,
+    })).rejects.toThrow();
+    const { service, checks, check, assignment } = fixture();
+    checks.findOne.mockReturnValue(check);
+    await service.publish(assignmentId.toString(), { sub: studentId.toString(), role: Role.TEACHER });
     expect(check.publishedQuestions[0]).not.toBe(question);
-    expect(check.publishedRevision).toBe(1);
+    expect(check.publishedRevision).toBe(2);
     expect(assignment.editorStatus).toBe(EditorStatus.PUBLISHED);
   });
 
-  it("rejects answers to a stale published version", async () => {
-    await expect(
-      serviceFor({ revision: 2 }).answer(
-        assignmentId.toString(),
-        {
-          questionId: "q1",
-          choiceId: "a",
-          publishedRevision: 1,
-        },
-        student,
-      ),
-    ).rejects.toThrow("Questions changed");
-  });
-
-  it("validates the correct choice before publication", () => {
-    expect(() =>
-      validateVocabularyQuestions(
-        [{ ...question, correctChoiceId: "missing" }],
-        true,
-      ),
-    ).toThrow();
-    expect(studentQuestions([question])).not.toHaveProperty(
-      "0.correctChoiceId",
-    );
+  it("validates the selected correct answer before publication", () => {
+    expect(() => validateVocabularyQuestions([{ ...question, correctChoiceId: "missing" }], true)).toThrow();
   });
 });

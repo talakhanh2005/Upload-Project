@@ -36,6 +36,7 @@ import {
   type VocabularyCheckDocument,
   type VocabularyQuestion,
 } from "./vocabulary.schema.js";
+import { VocabularyAttempt, type VocabularyAttemptDocument } from "./vocabulary-attempt.schema.js";
 import {
   studentQuestions,
   validateVocabularyQuestions,
@@ -45,6 +46,8 @@ const asId = (id: string) => {
   if (!Types.ObjectId.isValid(id)) throw new BadRequestException("Invalid id");
   return new Types.ObjectId(id);
 };
+const ANSWER_MS = 8_000;
+const FEEDBACK_MS = 2_000;
 
 @Injectable()
 export class VocabularyService {
@@ -58,6 +61,8 @@ export class VocabularyService {
     private assets: Model<ExerciseAssetDocument>,
     @InjectModel(VocabularyCheck.name)
     private checks: Model<VocabularyCheckDocument>,
+    @InjectModel(VocabularyAttempt.name)
+    private attempts: Model<VocabularyAttemptDocument>,
   ) {}
 
   private async assignment(id: string) {
@@ -213,41 +218,167 @@ export class VocabularyService {
     if (!check?.publishedAt || !check.publishedQuestions.length)
       throw new NotFoundException("Vocabulary Check is not published");
     return {
-      assignment: {
-        id,
-        title: assignment.title,
-        instructions: assignment.instructions,
-      },
+      assignment: { id, title: assignment.title, instructions: assignment.instructions },
       publishedRevision: check.publishedRevision,
-      questions: studentQuestions(check.publishedQuestions),
+      questionCount: check.publishedQuestions.length,
     };
   }
 
-  async answer(id: string, dto: AnswerVocabularyDto, user: JwtPrincipal) {
+  async start(id: string, user: JwtPrincipal) {
     const assignment = await this.studentAssignment(id, user);
-    const check = await this.checks
-      .findOne({ assignmentId: assignment._id })
-      .lean();
-    if (!check?.publishedAt)
-      throw new NotFoundException("Vocabulary Check is not published");
-    if (check.publishedRevision !== dto.publishedRevision)
-      throw new ConflictException(
-        "Questions changed. Reload the check to continue",
-      );
-    const question = check.publishedQuestions.find(
-      (item) => item.id === dto.questionId,
+    let attempt = await this.attempts.findOne({
+      assignmentId: assignment._id, studentId: asId(user.sub), status: "IN_PROGRESS",
+    });
+    if (!attempt) {
+      const check = await this.checks.findOne({ assignmentId: assignment._id }).lean();
+      if (!check?.publishedAt || !check.publishedQuestions.length)
+        throw new NotFoundException("Vocabulary Check is not published");
+      try {
+        attempt = await this.attempts.create({
+          assignmentId: assignment._id, courseId: assignment.courseId, studentId: asId(user.sub),
+          questions: check.publishedQuestions, publishedRevision: check.publishedRevision,
+          questionCount: check.publishedQuestions.length, questionStartedAt: new Date(),
+        });
+      } catch (error) {
+        if ((error as { code?: number }).code !== 11000) throw error;
+        attempt = await this.attempts.findOne({
+          assignmentId: assignment._id, studentId: asId(user.sub), status: "IN_PROGRESS",
+        });
+        if (!attempt) throw new ConflictException("Could not resume the active check");
+      }
+    }
+    return this.present(await this.sync(attempt), assignment.title, assignment.instructions);
+  }
+
+  private async studentAttempt(id: string, user: JwtPrincipal) {
+    if (user.role !== Role.STUDENT) throw new ForbiddenException();
+    const attempt = await this.attempts.findOne({ _id: asId(id), studentId: asId(user.sub) });
+    if (!attempt) throw new NotFoundException("Vocabulary attempt not found");
+    const assignment = await this.studentAssignment(attempt.assignmentId.toString(), user);
+    return { attempt, assignment };
+  }
+
+  async resume(id: string, user: JwtPrincipal) {
+    const { attempt, assignment } = await this.studentAttempt(id, user);
+    return this.present(await this.sync(attempt), assignment.title, assignment.instructions);
+  }
+
+  async answerAttempt(id: string, dto: AnswerVocabularyDto, user: JwtPrincipal) {
+    const { attempt, assignment } = await this.studentAttempt(id, user);
+    if (attempt.questions[attempt.currentIndex]?.id !== dto.questionId)
+      return this.present(await this.sync(attempt), assignment.title, assignment.instructions);
+    const current = attempt.phase === "QUESTION" && attempt.status === "IN_PROGRESS"
+      ? await this.recordAnswer(attempt, dto.choiceId)
+      : attempt;
+    return this.present(current, assignment.title, assignment.instructions);
+  }
+
+  async next(id: string, user: JwtPrincipal) {
+    const { attempt, assignment } = await this.studentAttempt(id, user);
+    const current = await this.sync(attempt);
+    return this.present(current, assignment.title, assignment.instructions);
+  }
+
+  private async sync(attempt: VocabularyAttemptDocument) {
+    if (attempt.status === "COMPLETED") return attempt;
+    const now = new Date();
+    if (attempt.phase === "QUESTION" && now.getTime() >= attempt.questionStartedAt.getTime() + ANSWER_MS)
+      return this.recordAnswer(attempt);
+    if (attempt.phase === "FEEDBACK" && attempt.feedbackUntil && now >= attempt.feedbackUntil)
+      return this.advance(attempt, now);
+    return attempt;
+  }
+
+  private async recordAnswer(attempt: VocabularyAttemptDocument, choiceId?: string) {
+    const now = new Date();
+    const question = attempt.questions[attempt.currentIndex];
+    const timedOut = !choiceId || now.getTime() >= attempt.questionStartedAt.getTime() + ANSWER_MS;
+    if (!timedOut && !question.choices.some((choice) => choice.id === choiceId))
+      throw new BadRequestException("Choice not found");
+    const correct = !timedOut && choiceId === question.correctChoiceId;
+    const updated = await this.attempts.findOneAndUpdate(
+      { _id: attempt._id, studentId: attempt.studentId, status: "IN_PROGRESS", phase: "QUESTION", revision: attempt.revision },
+      {
+        $set: { phase: "FEEDBACK", feedbackUntil: new Date(now.getTime() + FEEDBACK_MS),
+          selectedChoiceId: timedOut ? null : choiceId, timedOut, isCorrect: correct },
+        $inc: { revision: 1, score: correct ? 1 : 0 },
+      },
+      { new: true },
     );
-    if (
-      !question ||
-      !question.choices.some((choice) => choice.id === dto.choiceId)
-    )
-      throw new BadRequestException("Question or choice not found");
-    return {
-      questionId: question.id,
-      choiceId: dto.choiceId,
-      correct: question.correctChoiceId === dto.choiceId,
-      correctChoiceId: question.correctChoiceId,
-      explanation: question.explanation ?? "",
+    if (updated) return updated;
+    const latest = await this.attempts.findById(attempt._id);
+    if (!latest) throw new NotFoundException("Vocabulary attempt not found");
+    return latest;
+  }
+
+  private async advance(attempt: VocabularyAttemptDocument, now: Date) {
+    const last = attempt.currentIndex + 1 >= attempt.questionCount;
+    const updated = await this.attempts.findOneAndUpdate(
+      { _id: attempt._id, studentId: attempt.studentId, status: "IN_PROGRESS", phase: "FEEDBACK", revision: attempt.revision, feedbackUntil: { $lte: now } },
+      last
+        ? { $set: { status: "COMPLETED", completedAt: now }, $inc: { revision: 1 } }
+        : { $set: { phase: "QUESTION", currentIndex: attempt.currentIndex + 1, questionStartedAt: now, timedOut: false, isCorrect: false },
+            $unset: { feedbackUntil: 1, selectedChoiceId: 1 }, $inc: { revision: 1 } },
+      { new: true },
+    );
+    if (updated) return updated;
+    const latest = await this.attempts.findById(attempt._id);
+    if (!latest) throw new NotFoundException("Vocabulary attempt not found");
+    return latest;
+  }
+
+  private async present(attempt: VocabularyAttemptDocument, title: string, instructions?: string) {
+    const base = {
+      id: attempt.id, status: attempt.status, phase: attempt.phase,
+      assignment: { title, instructions, courseId: attempt.courseId.toString() }, questionIndex: attempt.currentIndex,
+      questionCount: attempt.questionCount, publishedRevision: attempt.publishedRevision,
+      serverNow: new Date(),
     };
+    if (attempt.status === "COMPLETED") return {
+      ...base, score: attempt.score,
+      best: await this.bestFor(attempt.assignmentId, attempt.studentId),
+    };
+    const question = attempt.questions[attempt.currentIndex];
+    return {
+      ...base, question: studentQuestions([question])[0],
+      ...(attempt.phase === "QUESTION"
+        ? { deadlineAt: new Date(attempt.questionStartedAt.getTime() + ANSWER_MS) }
+        : { feedbackUntil: attempt.feedbackUntil, feedback: {
+            selectedChoiceId: attempt.selectedChoiceId ?? null,
+            correct: attempt.isCorrect, timedOut: attempt.timedOut,
+            correctChoiceId: question.correctChoiceId, explanation: question.explanation ?? "",
+          } }),
+    };
+  }
+
+  private async bestFor(assignmentId: Types.ObjectId, studentId: Types.ObjectId) {
+    const best = await this.bestByAssignments([assignmentId], studentId);
+    return best[assignmentId.toString()] ?? null;
+  }
+
+  private async bestByAssignments(assignmentIds: Types.ObjectId[], studentId: Types.ObjectId) {
+    if (!assignmentIds.length) return {} as Record<string, { score: number; questionCount: number; percent: number }>;
+    const rows = await this.attempts.aggregate<{ _id: Types.ObjectId; score: number; questionCount: number; ratio: number }>([
+      { $match: { assignmentId: { $in: assignmentIds }, studentId, status: "COMPLETED" } },
+      { $addFields: { ratio: { $cond: [{ $gt: ["$questionCount", 0] }, { $divide: ["$score", "$questionCount"] }, 0] } } },
+      { $sort: { ratio: -1, score: -1, completedAt: -1 } },
+      { $group: { _id: "$assignmentId", score: { $first: "$score" }, questionCount: { $first: "$questionCount" }, ratio: { $first: "$ratio" } } },
+    ]);
+    return Object.fromEntries(rows.map((row) => [row._id.toString(), {
+      score: row.score, questionCount: row.questionCount, percent: Math.round(row.ratio * 100),
+    }]));
+  }
+
+  async bestScoresForCourse(courseId: string, user: JwtPrincipal) {
+    if (user.role !== Role.STUDENT) throw new ForbiddenException();
+    const courseObjectId = asId(courseId);
+    const [course, enrolled] = await Promise.all([
+      this.courses.findById(courseObjectId),
+      this.enrollments.exists({ courseId: courseObjectId, studentId: asId(user.sub), active: true }),
+    ]);
+    if (!course) throw new NotFoundException("Course not found");
+    if (!enrolled) throw new ForbiddenException();
+    const assignments = await this.assignments.find({ courseId: courseObjectId, kind: AssignmentKind.VOCABULARY_CHECK, deleted: false }).select("_id").lean();
+    return this.bestByAssignments(assignments.map((item) => item._id), asId(user.sub));
   }
 }

@@ -25,6 +25,7 @@ import {
 } from "../submissions/submission.schema.js";
 import { User, type UserDocument } from "../users/user.schema.js";
 import { CreateStudentDto } from "./students.dto.js";
+import { VocabularyAttempt, type VocabularyAttemptDocument } from "../vocabulary/vocabulary-attempt.schema.js";
 
 @Injectable()
 export class StudentsService {
@@ -39,6 +40,8 @@ export class StudentsService {
     private readonly exerciseAttempts: Model<ExerciseAttemptDocument>,
     @InjectModel(ExerciseAsset.name)
     private readonly exerciseAssets: Model<ExerciseAssetDocument>,
+    @InjectModel(VocabularyAttempt.name)
+    private readonly vocabularyAttempts: Model<VocabularyAttemptDocument>,
     private readonly storage: StorageService,
   ) {}
 
@@ -191,6 +194,7 @@ export class StudentsService {
     await Promise.all([
       this.submissions.deleteMany({ studentId: student._id }),
       this.exerciseAttempts.deleteMany({ studentId: student._id }),
+      this.vocabularyAttempts.deleteMany({ studentId: student._id }),
       this.exerciseAssets.deleteMany({ ownerId: student._id }),
       this.enrollments.deleteMany({ studentId: student._id }),
       this.users.deleteOne({ _id: student._id }),

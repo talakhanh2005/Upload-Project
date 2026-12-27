@@ -41,6 +41,5 @@ export class SaveVocabularyDto {
 
 export class AnswerVocabularyDto {
   @IsString() questionId: string;
-  @IsString() choiceId: string;
-  @IsInt() @Min(1) publishedRevision: number;
+  @IsOptional() @IsString() choiceId?: string;
 }

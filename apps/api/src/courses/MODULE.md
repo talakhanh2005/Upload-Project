@@ -9,6 +9,7 @@ Quản lý vòng đời course và roster qua enrollment.
 - Teacher tạo và quản lý course mình sở hữu; admin có quyền hệ thống.
 - Course có trạng thái `DRAFT`, `ACTIVE`, `ENDED`.
 - Student chỉ nhìn thấy course đang enroll active.
+- Danh sách course sắp theo thời điểm tạo giảm dần, `_id` giảm dần khi trùng thời điểm.
 - Chỉ student active mới được enroll; cặp course–student phải unique.
 - Xóa khỏi roster làm enrollment inactive, không xóa student.
 - Xóa course theo service hiện hành phải bảo toàn các ràng buộc dữ liệu liên quan; kiểm tra service trước khi thay đổi semantics.

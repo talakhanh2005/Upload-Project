@@ -191,14 +191,18 @@ Import accepts optional YAML-style front matter followed by fenced `exercise` bl
 
 ## Vocabulary Check
 
-Vocabulary Check uses its own `vocabulary_checks` collection. It does not create submissions or exercise attempts.
+Vocabulary Check uses `vocabulary_checks` for published content and `vocabulary_attempts` for timed runs and scores. It does not create submissions or exercise attempts.
 
 | Method | Route                                  | Access               | Definition |
 | ------ | -------------------------------------- | -------------------- | ---------- |
 | GET    | `/assignments/:id/vocabulary/draft`    | Owning Teacher/Admin | Read draft questions and revision. |
 | PUT    | `/assignments/:id/vocabulary/draft`    | Owning Teacher/Admin | Save `{ "expectedRevision": 0, "questions": [...] }`; rejects stale revisions. |
 | POST   | `/assignments/:id/vocabulary/publish`  | Owning Teacher/Admin | Validate and copy the draft to the published version. |
-| GET    | `/assignments/:id/vocabulary`          | Scoped Student       | Read published questions without correct answers or explanations. |
-| POST   | `/assignments/:id/vocabulary/answer`   | Scoped Student       | Send `{ "questionId": "...", "choiceId": "...", "publishedRevision": 1 }`; receive `correct`, `correctChoiceId`, and `explanation`. |
+| GET    | `/assignments/:id/vocabulary`          | Scoped Student       | Read published metadata and question count, without questions or answer keys. |
+| POST   | `/assignments/:id/vocabulary/attempts` | Scoped Student       | Start or resume the current timed attempt and receive one student-safe question. |
+| GET    | `/vocabulary-attempts/:id`             | Attempt owner        | Resume the current question/feedback or read a completed score. |
+| POST   | `/vocabulary-attempts/:id/answer`      | Attempt owner        | Send `{ "questionId": "...", "choiceId": "..." }` once per question; omit `choiceId` on timeout. Returns feedback only after the question is locked. |
+| POST   | `/vocabulary-attempts/:id/next`        | Attempt owner        | Advance after the two-second feedback window. Completes the run after the final question. |
+| GET    | `/courses/:courseId/vocabulary/best-scores` | Enrolled Student | Highest completed score per Vocabulary Check in the course. |
 
-Each question has `id`, `title`, optional `imageAssetId`, 2–6 `choices` with `{ id, text }`, `correctChoiceId`, and optional `explanation`. Images use `POST /courses/:courseId/exercise-assets` and `GET /exercise-assets/:id/content`; only clean images from the same course can be published. Student access requires active enrollment, an active course, a published assignment, and an open assignment window. Answers can be submitted repeatedly without a limit.
+Each question has `id`, `title`, optional `imageAssetId`, 2–6 `choices` with `{ id, text }`, `correctChoiceId`, and optional `explanation`. Images use `POST /courses/:courseId/exercise-assets` and `GET /exercise-assets/:id/content`; only clean images from the same course can be published. Student access requires active enrollment, an active course, a published assignment, and an open assignment window. The server enforces eight seconds per question, one answer per question, then two seconds of feedback. A completed run can be repeated without limit. Scores are computed on the server; the best score is selected by correct-answer percentage, then number correct.

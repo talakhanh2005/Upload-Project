@@ -42,13 +42,38 @@ export class VocabularyController {
   play(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
     return this.service.play(id, user);
   }
-  @Post("answer")
+  @Post("attempts")
   @Roles(Role.STUDENT)
-  answer(
-    @Param("id") id: string,
-    @Body() dto: AnswerVocabularyDto,
-    @CurrentUser() user: JwtPrincipal,
-  ) {
-    return this.service.answer(id, dto, user);
+  start(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
+    return this.service.start(id, user);
+  }
+}
+
+@Controller("vocabulary-attempts")
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class VocabularyAttemptsController {
+  constructor(private service: VocabularyService) {}
+
+  @Get(":id") @Roles(Role.STUDENT)
+  resume(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
+    return this.service.resume(id, user);
+  }
+  @Post(":id/answer") @Roles(Role.STUDENT)
+  answer(@Param("id") id: string, @Body() dto: AnswerVocabularyDto, @CurrentUser() user: JwtPrincipal) {
+    return this.service.answerAttempt(id, dto, user);
+  }
+  @Post(":id/next") @Roles(Role.STUDENT)
+  next(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
+    return this.service.next(id, user);
+  }
+}
+
+@Controller("courses/:courseId/vocabulary")
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class VocabularyScoresController {
+  constructor(private service: VocabularyService) {}
+  @Get("best-scores") @Roles(Role.STUDENT)
+  best(@Param("courseId") courseId: string, @CurrentUser() user: JwtPrincipal) {
+    return this.service.bestScoresForCourse(courseId, user);
   }
 }

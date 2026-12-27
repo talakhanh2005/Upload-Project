@@ -76,8 +76,8 @@ Quy tắc bảo mật quan trọng:
 
 1. Teacher tạo assignment `VOCABULARY_CHECK`, thêm câu hỏi, 2–6 đáp án và tùy chọn ảnh/giải thích trong bản nháp riêng.
 2. Publish sao chép nội dung bản nháp sang bản học sinh thấy. Bản nháp sửa tiếp không tác động đến bản đã xuất bản.
-3. Student đang enroll active trong course ACTIVE xem lần lượt từng câu. API chỉ trả đáp án đúng và giải thích sau khi student gửi lựa chọn của câu đó.
-4. Luyện tập và làm lại không giới hạn; module không tạo submission, exercise attempt hoặc điểm để teacher duyệt.
+3. Student đang enroll active trong course ACTIVE bắt đầu một Vocabulary Check attempt riêng, chỉ nhận một câu tại một thời điểm. Mỗi câu có tối đa 8 giây, chỉ được chọn một lần; hết giờ tính sai. Phản hồi đúng/sai hiện trong 2 giây rồi tự chuyển câu.
+4. Attempt lưu điểm ở backend; khi hoàn tất student có thể làm lại toàn bộ không giới hạn. Danh sách course hiển thị điểm cao nhất của student. Module không tạo submission hoặc exercise attempt và không có bước teacher duyệt điểm.
 
 ### Xóa học sinh
 
@@ -98,6 +98,7 @@ Quy tắc bảo mật quan trọng:
 | `exercise_attempts` | Câu trả lời, presentation, revision, điểm và trạng thái chấm.                  |
 | `exercise_assets`   | Ảnh câu hỏi hoặc audio attempt, có owner/course/attempt scope.                 |
 | `vocabulary_checks` | Bản nháp và bản xuất bản của Vocabulary Check, cùng revision.                  |
+| `vocabulary_attempts` | Snapshot câu hỏi, thời gian, tiến độ và điểm từng lượt Vocabulary Check.     |
 
 ## Invariants liên module
 
@@ -106,6 +107,8 @@ Quy tắc bảo mật quan trọng:
 - Assignment bị soft-delete không được xuất hiện hoặc nhận bài mới.
 - `INTERACTIVE` không đi qua `SubmissionsService`; `FILE_UPLOAD` không đi qua exercise player.
 - `VOCABULARY_CHECK` không đi qua submissions hoặc exercise attempts; chỉ dùng exercise image asset có kiểm tra course và scan status.
+- Vocabulary Check chỉ ghi một lựa chọn cho mỗi câu, chấm điểm và kiểm tra hạn 8 giây ở backend; chỉ lộ đáp án sau khi câu đã khóa. Attempt hoàn tất mới được tính điểm cao nhất.
+- Danh sách course và assignment sắp mới nhất trước; Vocabulary Check ở tab riêng trong portal student/teacher.
 - Draft exercise có thể đổi; published version đã gắn attempt không được sửa ngược.
 - False là đáp án hợp lệ của True/False; phải kiểm tra sự tồn tại key, không dùng truthiness.
 - Điểm interactive luôn được tính ở backend từ snapshot version và answer IDs, không nhận điểm/answer key từ client.

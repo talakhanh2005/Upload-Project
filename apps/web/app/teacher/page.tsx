@@ -87,6 +87,7 @@ export default function TeacherPage() {
   const [course, setCourse] = useState<Course | null>(null);
   const [enrolled, setEnrolled] = useState<EnrolledStudent[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignmentTab, setAssignmentTab] = useState<"assignments" | "vocabulary">("assignments");
   const [reviewing, setReviewing] = useState<Assignment | null>(null);
   const [rows, setRows] = useState<SubmissionRow[]>([]);
   const [showStudentForm, setShowStudentForm] = useState(false);
@@ -330,6 +331,7 @@ export default function TeacherPage() {
     if (!session) return;
     setCourse(selected);
     setView("course");
+    setAssignmentTab("assignments");
     setReviewing(null);
     setLoading(true);
     try {
@@ -398,7 +400,8 @@ export default function TeacherPage() {
           }),
         },
       )) as Assignment;
-      setAssignments((current) => [...current, created]);
+      setAssignments((current) => [created, ...current]);
+      setAssignmentTab(created.kind === "VOCABULARY_CHECK" ? "vocabulary" : "assignments");
       const openBuilder = assignmentForm.kind === "INTERACTIVE";
       const openVocabulary = assignmentForm.kind === "VOCABULARY_CHECK";
       setAssignmentForm({ title: "", instructions: "", deadlineAt: "", kind: "FILE_UPLOAD", maxAttempts: 1 });
@@ -1074,15 +1077,22 @@ export default function TeacherPage() {
                 <section className="panel">
                   <div className="panel-title">
                     <div>
-                      <p className="kicker">Assignments</p>
-                      <h2>Course work</h2>
+                      <p className="kicker">{assignmentTab === "vocabulary" ? "Vocabulary Check" : "Assignments"}</p>
+                      <h2>{assignmentTab === "vocabulary" ? "Practice questions" : "Course work"}</h2>
                     </div>
                     <button
                       className="primary"
-                      onClick={() => setShowAssignmentForm((value) => !value)}
+                      onClick={() => {
+                        setAssignmentForm((current) => ({ ...current, kind: assignmentTab === "vocabulary" ? "VOCABULARY_CHECK" : "FILE_UPLOAD" }));
+                        setShowAssignmentForm((value) => !value);
+                      }}
                     >
                       ＋ New
                     </button>
+                  </div>
+                  <div className="course-tabs" role="tablist" aria-label="Course content">
+                    <button type="button" role="tab" aria-selected={assignmentTab === "assignments"} className={assignmentTab === "assignments" ? "active" : ""} onClick={() => setAssignmentTab("assignments")}>Assignments <span>{assignments.filter((item) => item.kind !== "VOCABULARY_CHECK").length}</span></button>
+                    <button type="button" role="tab" aria-selected={assignmentTab === "vocabulary"} className={assignmentTab === "vocabulary" ? "active" : ""} onClick={() => setAssignmentTab("vocabulary")}>Vocabulary Check <span>{assignments.filter((item) => item.kind === "VOCABULARY_CHECK").length}</span></button>
                   </div>
                   {showAssignmentForm && (
                     <form className="inline-editor" onSubmit={createAssignment}>
@@ -1149,7 +1159,7 @@ export default function TeacherPage() {
                     </form>
                   )}
                   <div className="assignment-admin-list">
-                    {assignments.map((item, index) => <article className="assignment-admin-row" key={item._id}>
+                    {assignments.filter((item) => assignmentTab === "vocabulary" ? item.kind === "VOCABULARY_CHECK" : item.kind !== "VOCABULARY_CHECK").map((item, index) => <article className="assignment-admin-row" key={item._id}>
                       {item.kind === "INTERACTIVE" ? <div className="assignment-admin-interactive">
                         <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>{item.editorStatus ?? "DRAFT"} · {item.maxAttempts ?? 1} attempt{item.maxAttempts === 1 ? "" : "s"} · Due {formatDate(item.deadlineAt)}</small></div><div className="assignment-row-actions"><button type="button" onClick={() => void changeAssignmentAttempts(item)}>Attempts</button><Link className="grade-link" href={`/teacher/exercises/${item._id}/review`}>View & grade</Link><Link href={`/teacher/exercises/${item._id}`}>Edit</Link></div>
                       </div> : item.kind === "VOCABULARY_CHECK" ? <div className="assignment-admin-interactive"><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>Vocabulary Check · {item.editorStatus ?? "DRAFT"} · Unlimited practice</small></div><div className="assignment-row-actions"><Link href={`/teacher/vocabulary/${item._id}`}>Edit questions →</Link></div></div> : <button className="assignment-admin-open" onClick={() => void openReview(item)}>
@@ -1158,8 +1168,8 @@ export default function TeacherPage() {
                       {item.kind === "FILE_UPLOAD" && <button className="assignment-attempts" type="button" onClick={() => void changeAssignmentAttempts(item)}>Attempts</button>}
                       <button className="assignment-delete" aria-label={`Delete ${item.title}`} title="Delete assignment" onClick={() => void deleteAssignment(item)}>×</button>
                     </article>)}
-                    {!assignments.length && (
-                      <p className="muted">No assignments yet.</p>
+                    {!assignments.some((item) => assignmentTab === "vocabulary" ? item.kind === "VOCABULARY_CHECK" : item.kind !== "VOCABULARY_CHECK") && (
+                      <p className="muted">{assignmentTab === "vocabulary" ? "No Vocabulary Checks yet." : "No assignments yet."}</p>
                     )}
                   </div>
                 </section>

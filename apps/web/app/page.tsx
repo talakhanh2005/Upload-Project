@@ -28,6 +28,7 @@ const ACCEPTED_EXTENSIONS = [
 ];
 type Course = {
   _id: string;
+  createdAt?: string;
   code: string;
   name: string;
   description?: string;
@@ -35,6 +36,7 @@ type Course = {
 };
 type Assignment = {
   _id: string;
+  createdAt?: string;
   title: string;
   instructions?: string;
   deadlineAt: string;
@@ -65,6 +67,14 @@ type InteractiveResult = {
   feedbackText?: string;
 };
 type StudentSession = { token: string; studentName: string };
+type BestScore = { score: number; questionCount: number; percent: number };
+
+function newestFirst<T extends { _id: string; createdAt?: string }>(items: T[]) {
+  const time = (item: T) => item.createdAt
+    ? Date.parse(item.createdAt)
+    : Number.parseInt(item._id.slice(0, 8), 16) * 1000;
+  return [...items].sort((a, b) => time(b) - time(a) || b._id.localeCompare(a._id));
+}
 
 function formatBytes(bytes: number) {
   return bytes < 1024 * 1024
@@ -91,6 +101,8 @@ export default function StudentPage() {
   const [interactiveResults, setInteractiveResults] = useState<
     Record<string, InteractiveResult | null>
   >({});
+  const [bestScores, setBestScores] = useState<Record<string, BestScore>>({});
+  const [courseTab, setCourseTab] = useState<"assignments" | "vocabulary">("assignments");
   const [selectedFiles, setSelectedFiles] = useState<Record<string, File[]>>(
     {},
   );
@@ -109,6 +121,7 @@ export default function StudentPage() {
     setAssignments([]);
     setSubmissions({});
     setInteractiveResults({});
+    setBestScores({});
     setStudentId("");
     setMessage("");
   }, []);
@@ -131,6 +144,8 @@ export default function StudentPage() {
   const loadCourse = useCallback(
     async (selected: Course, active: StudentSession) => {
       setCourse(selected);
+      const params = new URLSearchParams(window.location.search);
+      setCourseTab(params.get("course") === selected._id && params.get("tab") === "vocabulary" ? "vocabulary" : "assignments");
       setLoading(true);
       setMessage("");
       try {
@@ -138,7 +153,7 @@ export default function StudentPage() {
           `/courses/${selected._id}/assignments`,
           active.token,
         )) as Assignment[];
-        setAssignments(loaded);
+        setAssignments(newestFirst(loaded));
         const entries = await Promise.all(
           loaded.map(
             async (item) =>
@@ -169,6 +184,9 @@ export default function StudentPage() {
         );
         setSubmissions(Object.fromEntries(entries));
         setInteractiveResults(Object.fromEntries(results));
+        setBestScores(loaded.some((item) => item.kind === "VOCABULARY_CHECK")
+          ? (await request(`/courses/${selected._id}/vocabulary/best-scores`, active.token)) as Record<string, BestScore>
+          : {});
       } catch (error) {
         setMessage(
           error instanceof Error
@@ -187,7 +205,7 @@ export default function StudentPage() {
       setMessage("");
       try {
         const loaded = (await request("/courses", active.token)) as Course[];
-        setCourses(loaded);
+        setCourses(newestFirst(loaded));
         const returnCourseId = new URLSearchParams(window.location.search).get(
           "course",
         );
@@ -336,6 +354,9 @@ export default function StudentPage() {
       ).length,
     [assignments, interactiveResults, submissions],
   );
+  const visibleAssignments = useMemo(() => assignments.filter((item) =>
+    courseTab === "vocabulary" ? item.kind === "VOCABULARY_CHECK" : item.kind !== "VOCABULARY_CHECK",
+  ), [assignments, courseTab]);
 
   if (!session)
     return (
@@ -521,18 +542,22 @@ export default function StudentPage() {
             <span>To submit</span>
           </div>
         </div>
+        <div className="course-tabs" role="tablist" aria-label="Course content">
+          <button type="button" role="tab" aria-selected={courseTab === "assignments"} className={courseTab === "assignments" ? "active" : ""} onClick={() => setCourseTab("assignments")}>Assignments <span>{assignments.filter((item) => item.kind !== "VOCABULARY_CHECK").length}</span></button>
+          <button type="button" role="tab" aria-selected={courseTab === "vocabulary"} className={courseTab === "vocabulary" ? "active" : ""} onClick={() => setCourseTab("vocabulary")}>Vocabulary Check <span>{assignments.filter((item) => item.kind === "VOCABULARY_CHECK").length}</span></button>
+        </div>
         {message && <div className="notice error">{message}</div>}
         {loading ? (
           <div className="loading-block">Loading assignments…</div>
-        ) : assignments.length === 0 ? (
+        ) : visibleAssignments.length === 0 ? (
           <div className="empty-panel">
             <span>✓</span>
-            <h2>You’re all caught up</h2>
-            <p>There are no assignments in this course yet.</p>
+            <h2>{courseTab === "vocabulary" ? "No Vocabulary Checks yet" : "You’re all caught up"}</h2>
+            <p>{courseTab === "vocabulary" ? "Your teacher has not added a Vocabulary Check to this course." : "There are no assignments in this course yet."}</p>
           </div>
         ) : (
           <div className="assignment-stack">
-            {assignments.map((item, index) => {
+            {visibleAssignments.map((item, index) => {
               const submission = submissions[item._id];
               const interactiveResult = interactiveResults[item._id];
               const completed =
@@ -583,6 +608,9 @@ export default function StudentPage() {
                       </div>
                       {completed && <div className="checkmark">✓</div>}
                     </div>
+                    {item.kind === "VOCABULARY_CHECK" && bestScores[item._id] && (
+                      <div className="vocab-best-strip"><strong>Personal best: {bestScores[item._id].score}/{bestScores[item._id].questionCount}</strong><span>{bestScores[item._id].percent}% correct</span></div>
+                    )}
                     {submission && (
                       <div className="submitted-strip">
                         <div>

@@ -52,7 +52,7 @@ export class AssignmentsService {
     await this.assertCourse(courseId, user);
     return this.assignments
       .find({ courseId: new Types.ObjectId(courseId), deleted: false })
-      .sort({ createdAt: 1, _id: 1 })
+      .sort({ createdAt: -1, _id: -1 })
       .lean();
   }
   async create(courseId: string, dto: CreateAssignmentDto, user: JwtPrincipal) {

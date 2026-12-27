@@ -51,6 +51,7 @@ describe("StudentsService", () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await service.create(
@@ -96,6 +97,7 @@ describe("StudentsService", () => {
       users as never,
       {} as never,
       enrollments as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -159,6 +161,7 @@ describe("StudentsService", () => {
     };
     const storage = { remove: jest.fn().mockResolvedValue(undefined) };
     const exerciseAttempts = { deleteMany: jest.fn().mockResolvedValue({}) };
+    const vocabularyAttempts = { deleteMany: jest.fn().mockResolvedValue({}) };
     const exerciseAssets = {
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
@@ -172,6 +175,7 @@ describe("StudentsService", () => {
       submissions as never,
       exerciseAttempts as never,
       exerciseAssets as never,
+      vocabularyAttempts as never,
       storage as never,
     );
 
@@ -188,6 +192,9 @@ describe("StudentsService", () => {
       studentId: studentObjectId,
     });
     expect(exerciseAttempts.deleteMany).toHaveBeenCalledWith({
+      studentId: studentObjectId,
+    });
+    expect(vocabularyAttempts.deleteMany).toHaveBeenCalledWith({
       studentId: studentObjectId,
     });
     expect(users.deleteOne).toHaveBeenCalledWith({ _id: studentObjectId });

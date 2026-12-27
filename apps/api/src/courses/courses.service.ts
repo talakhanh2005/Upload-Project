@@ -31,7 +31,7 @@ export class CoursesService {
           _id: { $in: enrollments.map((item) => item.courseId) },
           archivedAt: null,
         })
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .lean();
     }
     return this.courses
@@ -40,7 +40,7 @@ export class CoursesService {
           ? { archivedAt: null }
           : { teacherId: user.sub, archivedAt: null },
       )
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .lean();
   }
 

@@ -295,6 +295,29 @@
   border-radius: inherit;
   transition: width 0.25s;
 }
+.vocab-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 18px;
+  color: #bdf2d2;
+  font-size: 15px;
+}
+.vocab-timer-row strong { min-width: 155px; }
+.vocab-timer-track {
+  height: 9px;
+  flex: 1;
+  border-radius: 20px;
+  background: #ffffff30;
+  overflow: hidden;
+}
+.vocab-timer-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #f8d08e;
+  transition: width 0.1s linear;
+}
 .vocab-play-card {
   display: grid;
   grid-template-columns: 1fr;
@@ -2268,6 +2291,49 @@ button {
 .assignment-stack {
   display: grid;
   gap: 15px;
+}
+.course-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.course-tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 12px 15px;
+  font: 800 13px Manrope, sans-serif;
+  cursor: pointer;
+}
+.course-tabs button.active {
+  color: var(--navy);
+  border-bottom-color: var(--aqua-dark);
+}
+.course-tabs button:focus-visible {
+  outline: 3px solid var(--aqua-dark);
+  outline-offset: 2px;
+}
+.course-tabs span {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 6px;
+  border-radius: 20px;
+  background: #e7f3ec;
+  text-align: center;
+  font-size: 11px;
+}
+.vocab-best-strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #e9f8ed;
+  color: #174c3d;
 }
 .student-assignment {
   display: grid;
