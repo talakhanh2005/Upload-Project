@@ -4,8 +4,8 @@
 
 Next.js App Router cung cấp ba trải nghiệm trong cùng ứng dụng:
 
-- Student portal tại `/` và player tại `/exercise/[assignmentId]`.
-- Teacher portal tại `/teacher`, editor/review bên dưới.
+- Student portal tại `/`, interactive player tại `/exercise/[assignmentId]`, Vocabulary Check tại `/vocabulary/[assignmentId]`.
+- Teacher portal tại `/teacher`, interactive editor/review và Vocabulary Check editor bên dưới.
 - Admin portal tại `/admin`.
 
 ## Contract chung

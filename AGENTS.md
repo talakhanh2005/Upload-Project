@@ -20,12 +20,13 @@ Folio là nền tảng quản lý lớp học, giao bài và nộp bài cho qu�
 - `apps/web`: Next.js 16, React 19, các portal Admin/Teacher/Student.
 - `docs`: đặc tả API, phân tích và hướng dẫn import.
 
-Hai nhóm assignment chính:
+Ba nhóm assignment đang có luồng riêng:
 
 - `FILE_UPLOAD`: học sinh nộp file; giáo viên review và công bố feedback.
 - `INTERACTIVE`: giáo viên thiết kế phiên bản bài tương tác; học sinh làm attempt có autosave; backend tự chấm và giáo viên công bố kết quả.
+- `VOCABULARY_CHECK`: giáo viên tạo câu hỏi trắc nghiệm và xuất bản; học sinh luyện từng câu, nhận phản hồi ngay và làm lại không giới hạn.
 
-Enum còn có `MIXED`, nhưng các service hiện phân nhánh chủ yếu theo file-upload và interactive. Không giả định `MIXED` đã có đầy đủ UI/luồng nghiệp vụ nếu chưa kiểm tra mã.
+Enum còn có `MIXED` nhưng chưa có luồng nghiệp vụ hoàn chỉnh. Không giả định `MIXED` đã có đầy đủ UI/luồng nghiệp vụ nếu chưa kiểm tra mã.
 
 ## Vai trò và phạm vi quyền
 
@@ -71,6 +72,13 @@ Quy tắc bảo mật quan trọng:
 5. Submit chấm tự động, tạo báo cáo lỗi và nhận xét nháp; `READ_ALOUD` cần điểm thủ công. Nếu SMTP được cấu hình, báo cáo được gửi tới email teacher.
 6. Teacher xem báo cáo trong review, sửa điểm/nhận xét và chủ động duyệt publish result; student thấy điểm/nhận xét sau publish, và chỉ thấy đáp án nếu assignment cho phép review.
 
+### Vocabulary Check
+
+1. Teacher tạo assignment `VOCABULARY_CHECK`, thêm câu hỏi, 2–6 đáp án và tùy chọn ảnh/giải thích trong bản nháp riêng.
+2. Publish sao chép nội dung bản nháp sang bản học sinh thấy. Bản nháp sửa tiếp không tác động đến bản đã xuất bản.
+3. Student đang enroll active trong course ACTIVE xem lần lượt từng câu. API chỉ trả đáp án đúng và giải thích sau khi student gửi lựa chọn của câu đó.
+4. Luyện tập và làm lại không giới hạn; module không tạo submission, exercise attempt hoặc điểm để teacher duyệt.
+
 ### Xóa học sinh
 
 - Soft-delete/ban: đặt inactive, ghi `deletedAt`, đình chỉ enrollment active.
@@ -89,6 +97,7 @@ Quy tắc bảo mật quan trọng:
 | `exercise_versions` | Draft/published snapshot nội dung bài tương tác.                               |
 | `exercise_attempts` | Câu trả lời, presentation, revision, điểm và trạng thái chấm.                  |
 | `exercise_assets`   | Ảnh câu hỏi hoặc audio attempt, có owner/course/attempt scope.                 |
+| `vocabulary_checks` | Bản nháp và bản xuất bản của Vocabulary Check, cùng revision.                  |
 
 ## Invariants liên module
 
@@ -96,6 +105,7 @@ Quy tắc bảo mật quan trọng:
 - Student chỉ thao tác khi có enrollment `active: true` trong course tương ứng.
 - Assignment bị soft-delete không được xuất hiện hoặc nhận bài mới.
 - `INTERACTIVE` không đi qua `SubmissionsService`; `FILE_UPLOAD` không đi qua exercise player.
+- `VOCABULARY_CHECK` không đi qua submissions hoặc exercise attempts; chỉ dùng exercise image asset có kiểm tra course và scan status.
 - Draft exercise có thể đổi; published version đã gắn attempt không được sửa ngược.
 - False là đáp án hợp lệ của True/False; phải kiểm tra sự tồn tại key, không dùng truthiness.
 - Điểm interactive luôn được tính ở backend từ snapshot version và answer IDs, không nhận điểm/answer key từ client.
@@ -113,6 +123,7 @@ Quy tắc bảo mật quan trọng:
 | Assignment                       | `apps/api/src/assignments/MODULE.md`                            |
 | Nộp file và feedback             | `apps/api/src/submissions/MODULE.md`                            |
 | Interactive exercise             | `apps/api/src/exercises/MODULE.md`                              |
+| Vocabulary Check                 | `apps/api/src/vocabulary/MODULE.md`                             |
 | Quản lý học sinh                 | `apps/api/src/students/MODULE.md`                               |
 | Quản lý giáo viên                | `apps/api/src/teachers/MODULE.md`                               |
 | Local/Drive/Cloudinary storage   | `apps/api/src/storage/MODULE.md`                                |
@@ -120,6 +131,7 @@ Quy tắc bảo mật quan trọng:
 | Admin portal                     | `apps/web/app/admin/MODULE.md`                                  |
 | Teacher portal/editor/review     | `apps/web/app/teacher/MODULE.md`                                |
 | Student portal/exercise player   | `apps/web/app/exercise/MODULE.md`                               |
+| Student Vocabulary Check         | `apps/web/app/vocabulary/MODULE.md`                             |
 
 ## Quy ước triển khai
 

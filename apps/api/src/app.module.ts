@@ -10,6 +10,7 @@ import { StorageModule } from "./storage/storage.module.js";
 import { StudentsModule } from "./students/students.module.js";
 import { TeachersModule } from "./teachers/teachers.module.js";
 import { ExercisesModule } from "./exercises/exercises.module.js";
+import { VocabularyModule } from "./vocabulary/vocabulary.module.js";
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ExercisesModule } from "./exercises/exercises.module.js";
     StudentsModule,
     TeachersModule,
     ExercisesModule,
+    VocabularyModule,
   ],
   controllers: [HealthController],
 })

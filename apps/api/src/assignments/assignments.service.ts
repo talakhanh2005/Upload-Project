@@ -67,7 +67,7 @@ export class AssignmentsService {
       ...dto,
       kind: dto.kind ?? AssignmentKind.FILE_UPLOAD,
       editorStatus:
-        dto.kind === AssignmentKind.INTERACTIVE
+        dto.kind === AssignmentKind.INTERACTIVE || dto.kind === AssignmentKind.VOCABULARY_CHECK
           ? EditorStatus.DRAFT
           : undefined,
       courseId: new Types.ObjectId(courseId),

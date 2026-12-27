@@ -43,7 +43,7 @@ type Assignment = {
   instructions?: string;
   deadlineAt: string;
   isManuallyLocked: boolean;
-  kind: "FILE_UPLOAD" | "INTERACTIVE";
+  kind: "FILE_UPLOAD" | "INTERACTIVE" | "VOCABULARY_CHECK";
   editorStatus?: "DRAFT" | "PUBLISHED";
   maxAttempts: number;
 };
@@ -113,7 +113,7 @@ export default function TeacherPage() {
     title: "",
     instructions: "",
     deadlineAt: "",
-    kind: "FILE_UPLOAD" as "FILE_UPLOAD" | "INTERACTIVE",
+    kind: "FILE_UPLOAD" as "FILE_UPLOAD" | "INTERACTIVE" | "VOCABULARY_CHECK",
     maxAttempts: 1,
   });
   const [feedback, setFeedback] = useState<Record<string, string>>({});
@@ -400,9 +400,11 @@ export default function TeacherPage() {
       )) as Assignment;
       setAssignments((current) => [...current, created]);
       const openBuilder = assignmentForm.kind === "INTERACTIVE";
+      const openVocabulary = assignmentForm.kind === "VOCABULARY_CHECK";
       setAssignmentForm({ title: "", instructions: "", deadlineAt: "", kind: "FILE_UPLOAD", maxAttempts: 1 });
       setShowAssignmentForm(false);
       if (openBuilder) router.push(`/teacher/exercises/${created._id}`);
+      if (openVocabulary) router.push(`/teacher/vocabulary/${created._id}`);
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Could not create assignment.",
@@ -1098,10 +1100,11 @@ export default function TeacherPage() {
                       <select
                         aria-label="Assignment type"
                         value={assignmentForm.kind}
-                        onChange={(event) => setAssignmentForm({ ...assignmentForm, kind: event.target.value as "FILE_UPLOAD" | "INTERACTIVE" })}
+                        onChange={(event) => setAssignmentForm({ ...assignmentForm, kind: event.target.value as Assignment["kind"] })}
                       >
                         <option value="FILE_UPLOAD">File upload</option>
                         <option value="INTERACTIVE">Interactive exercise</option>
+                        <option value="VOCABULARY_CHECK">Vocabulary Check</option>
                       </select>
                       <input
                         type="datetime-local"
@@ -1124,10 +1127,10 @@ export default function TeacherPage() {
                           })
                         }
                       />
-                      <label className="attempt-field">
+                      {assignmentForm.kind !== "VOCABULARY_CHECK" && <label className="attempt-field">
                         Maximum attempts
                         <input type="number" min="1" max="10" value={assignmentForm.maxAttempts} onChange={(event) => setAssignmentForm({ ...assignmentForm, maxAttempts: Number(event.target.value) })} required />
-                      </label>
+                      </label>}
                       {assignmentForm.kind === "INTERACTIVE" && (
                         <div className="interactive-create-note">
                           <strong>Question builder opens after this step</strong>
@@ -1141,14 +1144,15 @@ export default function TeacherPage() {
                           </div>
                         </div>
                       )}
-                      <button>{assignmentForm.kind === "INTERACTIVE" ? "Create & open question builder →" : "Create assignment"}</button>
+                      {assignmentForm.kind === "VOCABULARY_CHECK" && <div className="interactive-create-note"><strong>Instant feedback practice</strong><p>Students answer one question at a time and can repeat the check without an attempt limit. Add questions and images in the builder after creating it.</p></div>}
+                      <button>{assignmentForm.kind === "INTERACTIVE" || assignmentForm.kind === "VOCABULARY_CHECK" ? "Create & open question builder →" : "Create assignment"}</button>
                     </form>
                   )}
                   <div className="assignment-admin-list">
                     {assignments.map((item, index) => <article className="assignment-admin-row" key={item._id}>
                       {item.kind === "INTERACTIVE" ? <div className="assignment-admin-interactive">
                         <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>{item.editorStatus ?? "DRAFT"} · {item.maxAttempts ?? 1} attempt{item.maxAttempts === 1 ? "" : "s"} · Due {formatDate(item.deadlineAt)}</small></div><div className="assignment-row-actions"><button type="button" onClick={() => void changeAssignmentAttempts(item)}>Attempts</button><Link className="grade-link" href={`/teacher/exercises/${item._id}/review`}>View & grade</Link><Link href={`/teacher/exercises/${item._id}`}>Edit</Link></div>
-                      </div> : <button className="assignment-admin-open" onClick={() => void openReview(item)}>
+                      </div> : item.kind === "VOCABULARY_CHECK" ? <div className="assignment-admin-interactive"><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>Vocabulary Check · {item.editorStatus ?? "DRAFT"} · Unlimited practice</small></div><div className="assignment-row-actions"><Link href={`/teacher/vocabulary/${item._id}`}>Edit questions →</Link></div></div> : <button className="assignment-admin-open" onClick={() => void openReview(item)}>
                         <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.title}</strong><small>{item.maxAttempts ?? 1} attempt{item.maxAttempts === 1 ? "" : "s"} · Due {formatDate(item.deadlineAt)}</small></div><b>Review →</b>
                       </button>}
                       {item.kind === "FILE_UPLOAD" && <button className="assignment-attempts" type="button" onClick={() => void changeAssignmentAttempts(item)}>Attempts</button>}

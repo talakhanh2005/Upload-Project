@@ -88,7 +88,7 @@ Response includes `id`, `name`, optional `email`, and the generated `studentCode
 
 | Method | Route                            | Access                                 | Definition                                                                     |
 | ------ | -------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
-| GET    | `/courses/:courseId/assignments` | Owning Teacher/Admin or scoped Student | Lists non-deleted assignments ordered by deadline.                             |
+| GET    | `/courses/:courseId/assignments` | Owning Teacher/Admin or scoped Student | Lists non-deleted assignments in creation order.                               |
 | POST   | `/courses/:courseId/assignments` | Owning Teacher/Admin                   | Creates an assignment. Creation is rejected for an ended course.               |
 | PATCH  | `/assignments/:assignmentId`     | Owning Teacher/Admin                   | Updates title, instructions, deadline, or manual lock state.                   |
 | DELETE | `/assignments/:assignmentId`     | Owning Teacher/Admin                   | Soft-deletes and locks an assignment; existing submission history is retained. |
@@ -106,6 +106,8 @@ Create assignment:
 ```
 
 Only `title` and `deadlineAt` are required. Set `{ "isManuallyLocked": true }` with `PATCH` to immediately stop submissions.
+
+For instant-feedback practice, create with `"kind": "VOCABULARY_CHECK"`. Its `maxAttempts` field is ignored; students can repeat it without a limit.
 
 ## Student Submissions
 
@@ -186,3 +188,17 @@ Import accepts optional YAML-style front matter followed by fenced `exercise` bl
 | GET    | `/exercise-attempts/:id/review`           | Read the attempt, student identity, assignment summary, server-only version, and per-question grading report before publication.           |
 | PUT    | `/exercise-attempts/:id/grading`          | Save optional `manualPoints` and draft `feedbackText`, then mark a fully graded result ready.          |
 | POST   | `/exercise-attempts/:id/feedback/publish` | Publish the result for the student.                                                                    |
+
+## Vocabulary Check
+
+Vocabulary Check uses its own `vocabulary_checks` collection. It does not create submissions or exercise attempts.
+
+| Method | Route                                  | Access               | Definition |
+| ------ | -------------------------------------- | -------------------- | ---------- |
+| GET    | `/assignments/:id/vocabulary/draft`    | Owning Teacher/Admin | Read draft questions and revision. |
+| PUT    | `/assignments/:id/vocabulary/draft`    | Owning Teacher/Admin | Save `{ "expectedRevision": 0, "questions": [...] }`; rejects stale revisions. |
+| POST   | `/assignments/:id/vocabulary/publish`  | Owning Teacher/Admin | Validate and copy the draft to the published version. |
+| GET    | `/assignments/:id/vocabulary`          | Scoped Student       | Read published questions without correct answers or explanations. |
+| POST   | `/assignments/:id/vocabulary/answer`   | Scoped Student       | Send `{ "questionId": "...", "choiceId": "...", "publishedRevision": 1 }`; receive `correct`, `correctChoiceId`, and `explanation`. |
+
+Each question has `id`, `title`, optional `imageAssetId`, 2–6 `choices` with `{ id, text }`, `correctChoiceId`, and optional `explanation`. Images use `POST /courses/:courseId/exercise-assets` and `GET /exercise-assets/:id/content`; only clean images from the same course can be published. Student access requires active enrollment, an active course, a published assignment, and an open assignment window. Answers can be submitted repeatedly without a limit.

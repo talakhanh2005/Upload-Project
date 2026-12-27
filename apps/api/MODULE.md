@@ -17,6 +17,7 @@ NestJS application cung cấp REST API, kết nối MongoDB và ghép các busin
 - Courses và Assignments định nghĩa phạm vi học tập.
 - Submissions xử lý file-upload.
 - Exercises xử lý interactive assignment.
+- Vocabulary xử lý câu hỏi trắc nghiệm luyện tập với phản hồi tức thì và số lần làm không giới hạn.
 - Students/Teachers xử lý quản trị user theo role.
 
 ## Quy tắc

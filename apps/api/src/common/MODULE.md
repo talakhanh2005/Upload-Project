@@ -10,6 +10,7 @@
 - Không đổi giá trị string enum đã lưu nếu chưa có migration tương thích MongoDB.
 - `JwtPrincipal.sub` là user ID; student token còn có `studentId`.
 - `MIXED` tồn tại trong enum nhưng không đồng nghĩa mọi luồng đã hỗ trợ đầy đủ.
+- `VOCABULARY_CHECK` là assignment kind riêng với module Vocabulary; không dùng ExerciseQuestionType hay exercise attempt.
 
 ## File chính
 

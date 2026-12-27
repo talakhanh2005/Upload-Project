@@ -53,9 +53,9 @@ export class SubmissionsService {
     if (user.role !== Role.STUDENT || !user.studentId)
       throw new ForbiddenException();
     const assignment = await this.assignment(id);
-    if (assignment.kind === AssignmentKind.INTERACTIVE) {
+    if (assignment.kind !== AssignmentKind.FILE_UPLOAD) {
       await Promise.allSettled(files.map((file) => unlink(file.path)));
-      throw new BadRequestException("Use the interactive exercise player for this assignment");
+      throw new BadRequestException("This assignment does not accept file uploads");
     }
     if (
       !(await this.enrollments.exists({

@@ -9,6 +9,7 @@ Teacher portal quản lý course, roster, assignment, submissions, interactive e
 - `/teacher`: login và dashboard course/assignment/student.
 - `/teacher/exercises/[assignmentId]`: visual editor, import, validate, save draft, publish.
 - `/teacher/exercises/[assignmentId]/review`: danh sách attempt, xem câu trả lời, chấm read-aloud và publish result.
+- `/teacher/vocabulary/[assignmentId]`: tạo/sửa câu hỏi trắc nghiệm, upload ảnh, lưu draft và publish Vocabulary Check.
 
 ## Session và quyền
 
@@ -34,6 +35,12 @@ Teacher portal quản lý course, roster, assignment, submissions, interactive e
 - Trang review hiện báo cáo lỗi từng câu và trạng thái gửi email; nhận xét nháp được tạo khi student submit. Giáo viên cần lưu mọi chỉnh sửa trước khi duyệt publish.
 - Chỉ publish khi grading status sẵn sàng.
 - Audio private phải fetch kèm token và revoke object URL.
+
+## Vocabulary Check
+
+- Draft có `revision` lạc quan; publish mới cập nhật bản học sinh thấy.
+- Mỗi câu có 2–6 lựa chọn và đúng một đáp án. Có thể thêm ảnh từ exercise asset cùng course và giải thích sau khi chọn.
+- Không có giới hạn attempt, review chấm điểm hoặc feedback publish cho loại này.
 
 ## File chính
 

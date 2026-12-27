@@ -6,7 +6,7 @@ Quản lý metadata và policy chung của bài tập trong course. Nội dung n
 
 ## Dữ liệu quan trọng
 
-- `kind`: `FILE_UPLOAD`, `INTERACTIVE` hoặc `MIXED`.
+- `kind`: `FILE_UPLOAD`, `INTERACTIVE`, `VOCABULARY_CHECK` hoặc `MIXED` (chưa triển khai).
 - Deadline, `opensAt`, `closesAt`, `isManuallyLocked` quyết định có nhận bài hay không.
 - `maxAttempts` giới hạn 1–10.
 - `deleted` là soft-delete.
@@ -26,6 +26,7 @@ Quản lý metadata và policy chung của bài tập trong course. Nội dung n
 - Assignment soft-deleted không được nhận submission/attempt mới.
 - Đổi `maxAttempts` không được làm mất lịch sử; service phải kiểm tra giá trị hợp lệ.
 - Interactive assignment chỉ hoạt động khi có published version active.
+- Vocabulary Check chỉ mở cho student sau khi publish; `maxAttempts` không áp dụng cho luồng luyện tập này.
 
 ## File chính
 

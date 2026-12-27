@@ -38,9 +38,10 @@ type Assignment = {
   title: string;
   instructions?: string;
   deadlineAt: string;
+  opensAt?: string;
   closesAt?: string;
   isManuallyLocked: boolean;
-  kind: "FILE_UPLOAD" | "INTERACTIVE";
+  kind: "FILE_UPLOAD" | "INTERACTIVE" | "VOCABULARY_CHECK";
   editorStatus?: "DRAFT" | "PUBLISHED";
   maxAttempts: number;
 };
@@ -143,7 +144,7 @@ export default function StudentPage() {
             async (item) =>
               [
                 item._id,
-                item.kind === "INTERACTIVE"
+                item.kind !== "FILE_UPLOAD"
                   ? null
                   : await request(
                       `/assignments/${item._id}/my-submission`,
@@ -329,7 +330,7 @@ export default function StudentPage() {
   const dueCount = useMemo(
     () =>
       assignments.filter((item) =>
-        item.kind === "INTERACTIVE"
+        item.kind === "VOCABULARY_CHECK" ? false : item.kind === "INTERACTIVE"
           ? interactiveResults[item._id]?.status !== "SUBMITTED"
           : !submissions[item._id],
       ).length,
@@ -543,7 +544,7 @@ export default function StudentPage() {
                 submission?.attemptNumber ??
                 (submission ? 1 : 0);
               const hasAttempts =
-                item.kind === "INTERACTIVE"
+                item.kind === "VOCABULARY_CHECK" ? true : item.kind === "INTERACTIVE"
                   ? interactiveResult?.status === "IN_PROGRESS" ||
                     attemptNumber < (item.maxAttempts ?? 1)
                   : attemptNumber < (item.maxAttempts ?? 1);
@@ -551,6 +552,8 @@ export default function StudentPage() {
                 course.status === "ACTIVE" &&
                 !item.isManuallyLocked &&
                 hasAttempts &&
+                (item.kind !== "VOCABULARY_CHECK" || item.editorStatus === "PUBLISHED") &&
+                (!item.opensAt || currentTime >= +new Date(item.opensAt)) &&
                 (!item.closesAt || currentTime <= +new Date(item.closesAt));
               return (
                 <article className="student-assignment" key={item._id}>
@@ -562,16 +565,16 @@ export default function StudentPage() {
                       <div>
                         <div className="mini-status">
                           <span className={completed ? "complete" : "pending"}>
-                            {interactiveResult?.gradingStatus === "PUBLISHED"
+                            {item.kind === "VOCABULARY_CHECK" ? "Practice" : interactiveResult?.gradingStatus === "PUBLISHED"
                               ? "Result published"
                               : completed
                                 ? "Submitted"
                                 : "To submit"}
                           </span>
-                          <span>Due {formatDate(item.deadlineAt)}</span>
-                          <span>
+                          {item.kind !== "VOCABULARY_CHECK" && <span>Due {formatDate(item.deadlineAt)}</span>}
+                          {item.kind !== "VOCABULARY_CHECK" && <span>
                             Attempts {attemptNumber}/{item.maxAttempts ?? 1}
-                          </span>
+                          </span>}
                         </div>
                         <h2>{item.title}</h2>
                         <p>
@@ -631,10 +634,16 @@ export default function StudentPage() {
                       )}
                     {!isOpen ? (
                       <div className="closed-banner">
-                        {!hasAttempts
+                        {item.kind === "VOCABULARY_CHECK" && item.editorStatus !== "PUBLISHED"
+                          ? "Your teacher is preparing this Vocabulary Check."
+                          : !hasAttempts
                           ? "You have used all attempts for this assignment."
                           : "Submissions are closed for this assignment."}
                       </div>
+                    ) : item.kind === "VOCABULARY_CHECK" ? (
+                      <Link className="upload-trigger interactive-trigger" href={`/vocabulary/${item._id}`}>
+                        Practice vocabulary <span>→</span>
+                      </Link>
                     ) : item.kind === "INTERACTIVE" ? (
                       <Link
                         className="upload-trigger interactive-trigger"

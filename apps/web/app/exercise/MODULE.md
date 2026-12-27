@@ -3,6 +3,7 @@
 ## Trách nhiệm
 
 Student vào hệ thống bằng student code, xem course/assignment, nộp file hoặc làm interactive exercise.
+Vocabulary Check có player riêng tại `app/vocabulary`; không dùng state/autosave của interactive player.
 
 ## Route và session
 

@@ -23,6 +23,7 @@ export enum ScanStatus {
 export enum AssignmentKind {
   FILE_UPLOAD = "FILE_UPLOAD",
   INTERACTIVE = "INTERACTIVE",
+  VOCABULARY_CHECK = "VOCABULARY_CHECK",
   MIXED = "MIXED",
 }
 export enum EditorStatus {

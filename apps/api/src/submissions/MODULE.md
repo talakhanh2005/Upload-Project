@@ -6,7 +6,7 @@ Xử lý bài nộp file, resubmission, review, feedback và stream file có ph�
 
 ## Luồng submit
 
-1. Chỉ student có enrollment active và assignment không phải `INTERACTIVE`.
+1. Chỉ student có enrollment active và assignment `FILE_UPLOAD`.
 2. `submission.policy.ts` kiểm tra course/assignment đang mở, lock, file count/type/size.
 3. Tính attempt kế tiếp; từ chối nếu vượt `maxAttempts`.
 4. Upload tất cả file qua StorageService.

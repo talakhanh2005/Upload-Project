@@ -47,6 +47,7 @@ Toàn bộ vòng đời interactive exercise: draft/version, import, validation,
 - Result chỉ trả answer key khi đã publish và assignment bật `allowAnswerReview`.
 - Điểm và nhận xét giáo viên chỉ được trả cho student sau khi result đã publish.
 - Asset/audio phải được kiểm tra ownership, enrollment và file signature.
+- Course image assets còn được Vocabulary Check dùng cho ảnh câu hỏi; module Vocabulary kiểm tra ảnh cùng course và `CLEAN` trước khi lưu/publish, còn stream dùng endpoint bảo vệ hiện tại.
 
 ## Trạng thái chấm
 
