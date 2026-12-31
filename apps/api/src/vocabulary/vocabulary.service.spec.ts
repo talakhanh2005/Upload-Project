@@ -19,6 +19,7 @@ import { Types } from "mongoose";
 import { AssignmentKind, CourseStatus, EditorStatus, Role } from "../common/domain.js";
 import { VocabularyService } from "./vocabulary.service.js";
 import { validateVocabularyQuestions } from "./vocabulary.validation.js";
+import { parseVocabularyMarkdown } from "./vocabulary-markdown.parser.js";
 
 const studentId = new Types.ObjectId();
 const assignmentId = new Types.ObjectId();
@@ -48,6 +49,7 @@ function fixture(options: { enrolled?: boolean; editorStatus?: EditorStatus; tea
   };
   const attempts = {
     findOne: jest.fn().mockResolvedValue(attempt),
+    find: jest.fn(),
     create: jest.fn().mockResolvedValue(attempt),
     findOneAndUpdate: jest.fn(),
     findById: jest.fn(),
@@ -90,6 +92,7 @@ describe("Vocabulary Check", () => {
     expect(second).toMatchObject({ feedback: { correct: false } });
     expect(attempts.findOneAndUpdate).toHaveBeenCalledTimes(1);
     expect(attempts.findOneAndUpdate.mock.calls[0][1].$inc.score).toBe(0);
+    expect(attempts.findOneAndUpdate.mock.calls[0][1].$push.responses).toMatchObject({ questionId: "q1", selectedChoiceId: "b", isCorrect: false });
   });
 
   it("marks an answer after eight seconds as timed out with zero points", async () => {
@@ -147,5 +150,50 @@ describe("Vocabulary Check", () => {
 
   it("validates the selected correct answer before publication", () => {
     expect(() => validateVocabularyQuestions([{ ...question, correctChoiceId: "missing" }], true)).toThrow();
+  });
+
+  it("previews structured Markdown and word tables without changing the draft", async () => {
+    const { service, checks } = fixture();
+    const teacher = { sub: studentId.toString(), role: Role.TEACHER };
+    const structured = await service.previewMarkdown(assignmentId.toString(), "## What is bright?\n- [x] Full of light\n- [ ] Quiet\nExplanation: Bright describes light.", teacher);
+    expect(structured.questions).toMatchObject([{ title: "What is bright?", explanation: "Bright describes light." }]);
+    expect(structured.questions[0].choices.find((choice) => choice.id === structured.questions[0].correctChoiceId)?.text).toBe("Full of light");
+    expect(checks.findOne).not.toHaveBeenCalled();
+    const table = parseVocabularyMarkdown("| Word | Meaning |\n| --- | --- |\n| bright | full of light |\n| quiet | little noise |");
+    expect(table).toHaveLength(2);
+    expect(table[0].choices).toHaveLength(2);
+    expect(table[1].choices.findIndex((choice) => choice.id === table[1].correctChoiceId)).toBe(1);
+    expect(() => parseVocabularyMarkdown("## Broken\n- [x] A\n- [x] B")).toThrow();
+  });
+
+  it("limits Markdown preview to the course owner", async () => {
+    await expect(fixture({ teacherId: new Types.ObjectId() }).service.previewMarkdown(assignmentId.toString(), "## Q\n- [x] A\n- [ ] B", { sub: studentId.toString(), role: Role.TEACHER })).rejects.toThrow();
+  });
+
+  it("shows only completed attempts owned by the enrolled student", async () => {
+    const { service, attempt, attempts } = fixture();
+    const completed = { ...attempt, status: "COMPLETED", score: 1,
+      responses: [{ questionId: "q1", selectedChoiceId: "a", timedOut: false, isCorrect: true }] };
+    attempts.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(completed) });
+    const review = await service.reviewAttempt(attempt._id.toString(), student);
+    expect(review.questions[0]).toMatchObject({ correctChoiceId: "a", selectedChoiceId: "a", recorded: true });
+    expect(review.questions[0].explanation).toBe(question.explanation);
+    attempts.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+    await expect(service.reviewAttempt(attempt._id.toString(), student)).rejects.toThrow();
+    expect(attempts.findOne).toHaveBeenCalledWith({ _id: attempt._id, studentId, status: "COMPLETED" });
+    const restricted = fixture({ enrolled: false });
+    restricted.attempts.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(completed) });
+    await expect(restricted.service.reviewAttempt(attempt._id.toString(), student)).rejects.toThrow();
+  });
+
+  it("lists completed checks after the practice window closes", async () => {
+    const { service, assignment, attempts, attempt } = fixture();
+    assignment.isManuallyLocked = true;
+    attempts.find = jest.fn().mockReturnValue({ sort: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([
+      { ...attempt, _id: attempt._id, score: 1, status: "COMPLETED" },
+    ]) }) });
+    const history = await service.completedAttempts(assignmentId.toString(), student);
+    expect(history.attempts).toMatchObject([{ id: attempt._id.toString(), score: 1 }]);
+    expect(attempts.find).toHaveBeenCalledWith({ assignmentId, studentId, status: "COMPLETED" });
   });
 });

@@ -10,7 +10,7 @@ import {
 import { CurrentUser } from "../auth/current-user.js";
 import { JwtAuthGuard, Roles, RolesGuard } from "../auth/guards.js";
 import { Role, type JwtPrincipal } from "../common/domain.js";
-import { AnswerVocabularyDto, SaveVocabularyDto } from "./vocabulary.dto.js";
+import { AnswerVocabularyDto, PreviewVocabularyMarkdownDto, SaveVocabularyDto } from "./vocabulary.dto.js";
 import { VocabularyService } from "./vocabulary.service.js";
 
 @Controller("assignments/:id/vocabulary")
@@ -37,6 +37,16 @@ export class VocabularyController {
   publish(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
     return this.service.publish(id, user);
   }
+  @Post("import-md/preview")
+  @Roles(Role.TEACHER, Role.ADMIN)
+  previewMarkdown(@Param("id") id: string, @Body() dto: PreviewVocabularyMarkdownDto, @CurrentUser() user: JwtPrincipal) {
+    return this.service.previewMarkdown(id, dto.content, user);
+  }
+  @Get("attempts/completed")
+  @Roles(Role.STUDENT)
+  completed(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
+    return this.service.completedAttempts(id, user);
+  }
   @Get()
   @Roles(Role.STUDENT)
   play(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
@@ -57,6 +67,10 @@ export class VocabularyAttemptsController {
   @Get(":id") @Roles(Role.STUDENT)
   resume(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
     return this.service.resume(id, user);
+  }
+  @Get(":id/review") @Roles(Role.STUDENT)
+  review(@Param("id") id: string, @CurrentUser() user: JwtPrincipal) {
+    return this.service.reviewAttempt(id, user);
   }
   @Post(":id/answer") @Roles(Role.STUDENT)
   answer(@Param("id") id: string, @Body() dto: AnswerVocabularyDto, @CurrentUser() user: JwtPrincipal) {

@@ -609,7 +609,7 @@ export default function StudentPage() {
                       {completed && <div className="checkmark">✓</div>}
                     </div>
                     {item.kind === "VOCABULARY_CHECK" && bestScores[item._id] && (
-                      <div className="vocab-best-strip"><strong>Personal best: {bestScores[item._id].score}/{bestScores[item._id].questionCount}</strong><span>{bestScores[item._id].percent}% correct</span></div>
+                      <div className="vocab-best-strip"><strong>Personal best: {bestScores[item._id].score}/{bestScores[item._id].questionCount}</strong><span>{bestScores[item._id].percent}% correct</span><Link href={`/vocabulary/${item._id}/history`}>Review completed checks →</Link></div>
                     )}
                     {submission && (
                       <div className="submitted-strip">

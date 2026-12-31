@@ -198,11 +198,16 @@ Vocabulary Check uses `vocabulary_checks` for published content and `vocabulary_
 | GET    | `/assignments/:id/vocabulary/draft`    | Owning Teacher/Admin | Read draft questions and revision. |
 | PUT    | `/assignments/:id/vocabulary/draft`    | Owning Teacher/Admin | Save `{ "expectedRevision": 0, "questions": [...] }`; rejects stale revisions. |
 | POST   | `/assignments/:id/vocabulary/publish`  | Owning Teacher/Admin | Validate and copy the draft to the published version. |
+| POST   | `/assignments/:id/vocabulary/import-md/preview` | Owning Teacher/Admin | Parse `{ "content": "..." }` from Markdown (up to 1 MiB, 100 questions); return questions without saving. |
+| GET    | `/assignments/:id/vocabulary/attempts/completed` | Enrolled Student | List the student's completed attempts, newest first. |
 | GET    | `/assignments/:id/vocabulary`          | Scoped Student       | Read published metadata and question count, without questions or answer keys. |
 | POST   | `/assignments/:id/vocabulary/attempts` | Scoped Student       | Start or resume the current timed attempt and receive one student-safe question. |
 | GET    | `/vocabulary-attempts/:id`             | Attempt owner        | Resume the current question/feedback or read a completed score. |
+| GET    | `/vocabulary-attempts/:id/review`      | Enrolled attempt owner | Read completed snapshot, answers and explanations. No in-progress review. |
 | POST   | `/vocabulary-attempts/:id/answer`      | Attempt owner        | Send `{ "questionId": "...", "choiceId": "..." }` once per question; omit `choiceId` on timeout. Returns feedback only after the question is locked. |
 | POST   | `/vocabulary-attempts/:id/next`        | Attempt owner        | Advance after the two-second feedback window. Completes the run after the final question. |
 | GET    | `/courses/:courseId/vocabulary/best-scores` | Enrolled Student | Highest completed score per Vocabulary Check in the course. |
 
 Each question has `id`, `title`, optional `imageAssetId`, 2–6 `choices` with `{ id, text }`, `correctChoiceId`, and optional `explanation`. Images use `POST /courses/:courseId/exercise-assets` and `GET /exercise-assets/:id/content`; only clean images from the same course can be published. Student access requires active enrollment, an active course, a published assignment, and an open assignment window. The server enforces eight seconds per question, one answer per question, then two seconds of feedback. A completed run can be repeated without limit. Scores are computed on the server; the best score is selected by correct-answer percentage, then number correct.
+
+Markdown import accepts either `## Question` with `- [x] Correct` / `- [ ] Other` choices and optional `Explanation: ...`, or a two-column `Word | Meaning` table. Preview is teacher scoped and does not mutate the draft. Review requires active enrollment and a completed attempt, but remains available after the practice window closes. Older attempts without saved per-question responses show answer details as unavailable.

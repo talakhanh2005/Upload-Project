@@ -41,6 +41,7 @@ Teacher portal quản lý course, roster, assignment, submissions, interactive e
 
 - Draft có `revision` lạc quan; publish mới cập nhật bản học sinh thấy.
 - Mỗi câu có 2–6 lựa chọn và đúng một đáp án. Có thể thêm ảnh từ exercise asset cùng course và giải thích sau khi chọn.
+- Editor nhận file `.md` tối đa 1 MiB, preview câu hỏi từ checkbox hoặc bảng từ–nghĩa, rồi thêm vào draft đang mở. Giáo viên vẫn cần Save draft và Publish.
 - Không có giới hạn attempt, review chấm điểm hoặc feedback publish cho loại này.
 
 ## File chính

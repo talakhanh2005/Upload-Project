@@ -125,6 +125,7 @@ export default function VocabularyPlayer() {
         <span className="vocab-finish-icon">★</span><p>Practice complete</p><h1>{attempt.assignment.title}</h1>
         <strong>{attempt.score} / {attempt.questionCount} correct</strong>
         {attempt.best && <span>Personal best: {attempt.best.score}/{attempt.best.questionCount} ({attempt.best.percent}%)</span>}
+        <Link href={`/vocabulary/${assignmentId}/history`}>Review completed checks</Link>
         <button type="button" disabled={busy} onClick={() => session && void start(session)}>Practice again ↻</button>
         <Link href={returnUrl}>Back to Vocabulary Check</Link>
       </section> : question && <>

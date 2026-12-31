@@ -2,6 +2,13 @@ import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { HydratedDocument, Schema as MongoSchema, Types } from "mongoose";
 import type { VocabularyQuestion } from "./vocabulary.schema.js";
 
+export type VocabularyResponse = {
+  questionId: string;
+  selectedChoiceId: string | null;
+  timedOut: boolean;
+  isCorrect: boolean;
+};
+
 @Schema({ timestamps: true, collection: "vocabulary_attempts" })
 export class VocabularyAttempt {
   @Prop({ type: MongoSchema.Types.ObjectId, required: true, index: true }) assignmentId: Types.ObjectId;
@@ -17,6 +24,7 @@ export class VocabularyAttempt {
   @Prop() selectedChoiceId?: string;
   @Prop({ default: false }) timedOut: boolean;
   @Prop({ default: false }) isCorrect: boolean;
+  @Prop({ type: [MongoSchema.Types.Mixed], default: [] }) responses: VocabularyResponse[];
   @Prop({ default: 0 }) score: number;
   @Prop({ required: true }) questionCount: number;
   @Prop({ default: 0 }) revision: number;

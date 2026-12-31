@@ -37,6 +37,7 @@ import {
   type VocabularyQuestion,
 } from "./vocabulary.schema.js";
 import { VocabularyAttempt, type VocabularyAttemptDocument } from "./vocabulary-attempt.schema.js";
+import { parseVocabularyMarkdown } from "./vocabulary-markdown.parser.js";
 import {
   studentQuestions,
   validateVocabularyQuestions,
@@ -125,6 +126,11 @@ export class VocabularyService {
       publishedRevision: check?.publishedRevision ?? 0,
       questions: check?.draftQuestions ?? [],
     };
+  }
+
+  async previewMarkdown(id: string, content: string, user: JwtPrincipal) {
+    await this.teacherAssignment(id, user);
+    return { questions: parseVocabularyMarkdown(content) };
   }
 
   async saveDraft(id: string, dto: SaveVocabularyDto, user: JwtPrincipal) {
@@ -258,6 +264,56 @@ export class VocabularyService {
     return { attempt, assignment };
   }
 
+  private async reviewScope(id: string, user: JwtPrincipal) {
+    if (user.role !== Role.STUDENT) throw new ForbiddenException();
+    const assignment = await this.assignment(id);
+    const enrolled = await this.enrollments.exists({
+      courseId: assignment.courseId, studentId: asId(user.sub), active: true,
+    });
+    if (!enrolled) throw new ForbiddenException();
+    return assignment;
+  }
+
+  async completedAttempts(id: string, user: JwtPrincipal) {
+    const assignment = await this.reviewScope(id, user);
+    const attempts = await this.attempts.find({
+      assignmentId: assignment._id, studentId: asId(user.sub), status: "COMPLETED",
+    }).sort({ completedAt: -1 }).lean();
+    return {
+      assignment: { title: assignment.title, courseId: assignment.courseId.toString() },
+      attempts: attempts.map((attempt) => ({
+        id: attempt._id.toString(), score: attempt.score,
+        questionCount: attempt.questionCount, completedAt: attempt.completedAt,
+        publishedRevision: attempt.publishedRevision,
+      })),
+    };
+  }
+
+  async reviewAttempt(id: string, user: JwtPrincipal) {
+    if (user.role !== Role.STUDENT) throw new ForbiddenException();
+    const attempt = await this.attempts.findOne({
+      _id: asId(id), studentId: asId(user.sub), status: "COMPLETED",
+    }).lean();
+    if (!attempt) throw new NotFoundException("Completed Vocabulary attempt not found");
+    const assignment = await this.reviewScope(attempt.assignmentId.toString(), user);
+    const responses = new Map((attempt.responses ?? []).map((response) => [response.questionId, response]));
+    return {
+      id: attempt._id.toString(),
+      assignment: { title: assignment.title, courseId: assignment.courseId.toString() },
+      score: attempt.score, questionCount: attempt.questionCount,
+      completedAt: attempt.completedAt, publishedRevision: attempt.publishedRevision,
+      questions: attempt.questions.map((question) => ({
+        ...studentQuestions([question])[0],
+        correctChoiceId: question.correctChoiceId,
+        explanation: question.explanation ?? "",
+        selectedChoiceId: responses.get(question.id)?.selectedChoiceId ?? null,
+        timedOut: responses.get(question.id)?.timedOut ?? false,
+        isCorrect: responses.get(question.id)?.isCorrect ?? false,
+        recorded: responses.has(question.id),
+      })),
+    };
+  }
+
   async resume(id: string, user: JwtPrincipal) {
     const { attempt, assignment } = await this.studentAttempt(id, user);
     return this.present(await this.sync(attempt), assignment.title, assignment.instructions);
@@ -301,6 +357,8 @@ export class VocabularyService {
       {
         $set: { phase: "FEEDBACK", feedbackUntil: new Date(now.getTime() + FEEDBACK_MS),
           selectedChoiceId: timedOut ? null : choiceId, timedOut, isCorrect: correct },
+        $push: { responses: { questionId: question.id, selectedChoiceId: timedOut ? null : choiceId,
+          timedOut, isCorrect: correct } },
         $inc: { revision: 1, score: correct ? 1 : 0 },
       },
       { new: true },

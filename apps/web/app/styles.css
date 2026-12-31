@@ -109,6 +109,29 @@
 .vocab-editor-sidebar p {
   color: #5a7771;
 }
+.vocab-md-upload {
+  border: 1px dashed #72a89b;
+  border-radius: 11px;
+  padding: 12px 16px;
+  color: #285c55;
+  background: #f4faf7;
+  cursor: pointer;
+  font-weight: 750;
+}
+.vocab-md-upload input { display: none; }
+.vocab-md-help summary { cursor: pointer; font-weight: 700; }
+.vocab-md-help pre { overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.vocab-import-preview {
+  background: #fff;
+  border: 1px solid #72a89b;
+  border-radius: 18px;
+  padding: 20px;
+}
+.vocab-import-preview ol { max-height: 220px; overflow-y: auto; }
+.vocab-import-preview li { margin: 8px 0; }
+.vocab-import-preview li span { color: #607b77; }
+.vocab-import-preview div { display: flex; gap: 10px; }
+.vocab-import-preview button { border: 1px solid #b9cfca; border-radius: 9px; padding: 9px 14px; background: #f4faf7; color: #174540; font-weight: 750; }
 .vocab-editor-sidebar p {
   font-size: 14px;
   line-height: 1.5;
@@ -244,6 +267,22 @@
   color: #fff9e8;
   padding: 0 max(20px, calc((100vw - 1440px) / 2)) 55px;
 }
+.vocab-history-page > h1 { margin: 32px 0; }
+.vocab-history-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+.vocab-history-list { display: grid; gap: 10px; }
+.vocab-history-list button { display: grid; gap: 5px; text-align: left; padding: 14px; border: 1px solid #ffffff50; border-radius: 12px; background: #ffffff16; color: inherit; }
+.vocab-history-list button[aria-current="true"] { background: #b6f1da; color: #173332; }
+.vocab-history-list span { font-size: 13px; opacity: .8; }
+.vocab-history-detail { display: grid; gap: 18px; }
+.vocab-review-card { background: #fffdf6; color: #173332; border-radius: 18px; padding: 22px; }
+.vocab-review-card h2 { overflow-wrap: anywhere; }
+.vocab-review-card .vocab-image { display: block; max-width: 100%; max-height: 330px; object-fit: contain; }
+.vocab-review-card ul { display: grid; gap: 9px; list-style: none; padding: 0; }
+.vocab-review-card li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border: 1px solid #d8e5df; border-radius: 10px; padding: 12px; }
+.vocab-review-card li.correct { background: #d6ffe6; border-color: #28c782; }
+.vocab-review-card li.incorrect { background: #ffd3cf; border-color: #fb837b; }
+.vocab-review-card li strong, .vocab-review-card li span { font-size: 13px; }
+@media (max-width: 700px) { .vocab-history-layout { grid-template-columns: 1fr; } }
 .vocab-play-header {
   height: 78px;
   display: flex;
@@ -2327,6 +2366,8 @@ button {
 }
 .vocab-best-strip {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin: 16px 0;
@@ -2335,6 +2376,7 @@ button {
   background: #e9f8ed;
   color: #174c3d;
 }
+.vocab-best-strip a { color: #0d785f; font-weight: 700; }
 .student-assignment {
   display: grid;
   grid-template-columns: 72px 1fr;

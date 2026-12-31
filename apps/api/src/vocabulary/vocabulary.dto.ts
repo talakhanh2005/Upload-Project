@@ -43,3 +43,7 @@ export class AnswerVocabularyDto {
   @IsString() questionId: string;
   @IsOptional() @IsString() choiceId?: string;
 }
+
+export class PreviewVocabularyMarkdownDto {
+  @IsString() @MaxLength(1_048_576) content: string;
+}

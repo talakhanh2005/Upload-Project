@@ -70,6 +70,8 @@ export default function VocabularyEditor() {
   const [message, setMessage] = useState("");
   const [uploading, setUploading] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [importPreview, setImportPreview] = useState<Question[] | null>(null);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -207,6 +209,30 @@ export default function VocabularyEditor() {
     }
   }
 
+  async function previewMarkdown(file: File) {
+    if (!session || !file.name.toLowerCase().endsWith(".md") || file.size > 1024 * 1024) {
+      setMessage("Choose a .md file up to 1 MiB.");
+      return;
+    }
+    setImporting(true);
+    setImportPreview(null);
+    setMessage("");
+    try {
+      const result = await request<{ questions: Question[] }>(
+        `/assignments/${assignmentId}/vocabulary/import-md/preview`,
+        session.token,
+        { method: "POST", body: JSON.stringify({ content: await file.text() }) },
+      );
+      if (questions.length + result.questions.length > 100) throw new Error("A draft can contain at most 100 questions. Remove some questions first.");
+      setImportPreview(result.questions);
+      setMessage(`Found ${result.questions.length} questions. Review the preview, then add them to the draft.`);
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setImporting(false);
+    }
+  }
+
   return (
     <main className="vocab-editor-page">
       <header className="vocab-editor-header">
@@ -267,8 +293,38 @@ export default function VocabularyEditor() {
             >
               ＋ Add question
             </button>
+            <label className="vocab-md-upload">
+              {importing ? "Reading Markdown…" : "＋ Add .md file"}
+              <input type="file" accept=".md,text/markdown" disabled={importing || busy} onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void previewMarkdown(file);
+                event.target.value = "";
+              }} />
+            </label>
+            <p>Import a word–meaning table or ready-made questions. Preview before adding; then save and publish.</p>
+            <details className="vocab-md-help"><summary>Markdown example</summary><pre>{`| Word | Meaning |
+| --- | --- |
+| bright | full of light |
+| quiet | making little noise |
+
+Or write questions:
+## What does bright mean?
+- [x] Full of light
+- [ ] Very noisy
+Explanation: Bright describes light.`}</pre></details>
           </aside>
           <div className="vocab-editor-questions">
+            {importPreview && <section className="vocab-import-preview">
+              <h2>Import preview · {importPreview.length} questions</h2>
+              <ol>{importPreview.map((question) => <li key={question.id}>{question.title} <span>({question.choices.length} choices)</span></li>)}</ol>
+              <div><button type="button" onClick={() => {
+                if (questions.length + importPreview.length > 100) { setMessage("A draft can contain at most 100 questions."); return; }
+                setQuestions((current) => [...current, ...importPreview]);
+                setImportPreview(null);
+                setDirty(true);
+                setMessage("Questions added to the draft. Save when ready.");
+              }}>Add to draft</button><button type="button" onClick={() => setImportPreview(null)}>Cancel</button></div>
+            </section>}
             {questions.map((question, index) => (
               <section className="vocab-edit-card" key={question.id}>
                 <div className="vocab-edit-card-top">
